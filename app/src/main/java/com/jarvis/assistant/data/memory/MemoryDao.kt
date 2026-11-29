@@ -15,6 +15,9 @@ interface MemoryDao {
     @Query("SELECT * FROM memories WHERE category = :category ORDER BY timestamp DESC")
     fun getMemoriesByCategoryFlow(category: String): Flow<List<MemoryEntity>>
 
+    @Query("SELECT * FROM memories WHERE category = :category ORDER BY timestamp DESC")
+    suspend fun getMemoriesByCategory(category: String): List<MemoryEntity>
+
     @Query("SELECT * FROM memories WHERE rawText LIKE '%' || :query || '%' OR `key` LIKE '%' || :query || '%' OR `value` LIKE '%' || :query || '%' ORDER BY timestamp DESC")
     fun searchMemoriesFlow(query: String): Flow<List<MemoryEntity>>
 

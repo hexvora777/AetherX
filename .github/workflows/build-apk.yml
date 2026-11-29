@@ -97,35 +97,66 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.7.0
-          name: "Zara AI Assistant v5.7.0 — Advanced Intelligent Activation & Personal Companion Engine"
+          tag_name: v5.8.0
+          name: "Zara AI Assistant v5.8.0 — Advanced Intelligence & Autonomous Companion System"
           body: |
-            ### Zara AI Assistant v5.7.0 (Release Build 570)
-            Founder & Lead Architect: Mohanraj (@Hexvora777).
+            ### Zara AI Assistant v5.8.0 (Release Build 580)
+            Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
+            Founder & Lead Architect: Mohanraj (@Hexvora777)
+            Language: Tamil (India) – ta-IN / English
+            Audio Architecture: 100% Pure Gemini Live WebSocket Native 24kHz PCM (Aoede / Puck)
 
-            ### What's New in v5.7.0:
-            - **Intelligent Activation Engine**:
-              - Wake-word, manual mic tap, app open, and notification action triggers with unique event IDs and 1200ms debounce.
-              - Context-Aware Greetings: Generates natural, personalized greetings using verified device metrics (battery %, charging status, calendar schedule, unread notifications, time of day).
-              - Adaptive Welcome-Back Mode: Fast, gentle resumption when activated within 3 minutes of a previous conversation.
-              - Reconnection Recovery: Temporary network blips during active sessions never replay repetitive greetings.
-              - Absolute Truthfulness: Zero hallucination of meetings, messages, or low battery states.
-            - **Smart Notification Assistant**:
-              - Non-intrusive voice announcement queue: Prompts user gently during natural conversational pauses; never interrupts speaking or listening turns.
-              - App-wise Priority: WhatsApp, Telegram, SMS Messages, and Phone Calls.
-              - 45s Cooldown Protection against notification spam.
-              - 100% Privacy Lock: OTPs, banking transactions, passwords, ATM/UPI PINs, and CVVs are strictly filtered and suppressed.
-              - Configurable Quiet Hours (10:00 PM – 7:00 AM) and per-app exclusion toggles.
-            - **Smart Daily Briefing**:
-              - Verbal on-demand briefing for "Daily Briefing" or "இன்றைய அப்டேட்" with verified calendar events, tasks, reminders, and low battery advisories (< 20%).
-              - Automatic morning briefing preference support.
-            - **UI & Reactive Audio Waveform Visualizer**:
-              - New Companion & Activation Settings screen (`CompanionSettingsActivity`).
-              - Real-time animated audio waveform visualizer bars reacting dynamically to audio frequency and amplitude on Home.
-              - Time-of-day greeting ("காலை வணக்கம் / Good morning, Mohanraj").
-            - **Core Audio Architecture**:
-              - 100% Pure Gemini Live native neural audio (`Aoede` / `Puck`) with zero robotic Android TextToSpeech.
-              - Full preservation of 32 registered backend tools and zero-hallucination WhatsApp execution gate.
+            ---
+
+            ### What's New in v5.8.0:
+            1. **Notification Intelligence Engine (Module 1)**:
+               - Smart Notification Understanding across 10 distinct categories: WhatsApp, Telegram, Gmail, SMS, Missed Calls, Calendar, Reminders, Delivery (Swiggy, Zomato, Amazon, Flipkart, Blinkit, Zepto), and Social Media.
+               - Conversational Spoken Announcements: Natural Tamil announcement templates for single, grouped, delivery, and reminder notifications.
+               - Non-Intrusive Announcement Queue: Automatically pauses announcements during speaking or thinking turns; delivers gently during natural conversational pauses.
+               - Mandatory Confirmation: Asks user consent ("அதை வாசிக்கட்டுமா?", "பதில் அனுப்பட்டுமா?") before reading message bodies or dispatching replies.
+
+            2. **Personal Memory Vault (Module 2)**:
+               - Hardware Keystore-Backed Encryption: AES-256-GCM authenticated encryption for all user facts with zero unencrypted storage.
+               - 8 Specialized Categories: Preferences, Language, Voice, FavoriteApps, Projects, Reminders, Tasks, and ExplicitlySaved.
+               - Conversational Recall: Stored facts are automatically decrypted and injected into the Gemini Live system prompt.
+               - Memory Vault UI: Enhanced MemoryActivity with search, filtering, transparent encryption/decryption, JSON export, and single-tap confirmed "Clear All".
+               - Voice Memory Tool: `manage_memory` wired to PersonalMemoryVault with sensitivity filtering.
+
+            3. **Autonomous Task Agent (Module 3)**:
+               - Multi-Step Task Execution Engine: Unified architecture featuring TaskPlanner, TaskExecutor, PermissionManager, ActionValidator, ConfirmationManager, TaskExecutionHistory, and FailureRecoveryManager.
+               - Strict Confirmation Policy: Enforces mandatory verbal or visual confirmation for high-risk actions (sending WhatsApp/SMS, purchases, file deletions).
+               - Contextual Recovery: Friendly recovery guidance in Tamil and English when prerequisites are missing.
+               - Tool Integration: `execute_autonomous_task` tool registered for Gemini Live.
+
+            4. **Predictive AI Assistant (Module 4)**:
+               - Proactive Context Engine: Gathers authorized device state (calendar, pending tasks, unread priority messages, battery level).
+               - Scheduling Conflict Detection: Identifies overlapping meetings and prompts user to reschedule.
+               - Low Battery Advisory: Generates power-saving suggestions when battery drops below 20% while unplugged.
+               - User Opt-Out Toggle: `isPredictiveAssistantEnabled` configurable in CompanionSettingsActivity.
+               - Tool Integration: `get_predictive_suggestions` tool registered for Gemini Live.
+
+            5. **Smart Barge-In & Advanced Voice Control (Module 5)**:
+               - Real-Time Microphone Energy Monitoring: Dedicated `SmartBargeInController` with adaptive VAD thresholds (0.20f for headset, 0.45f for loudspeaker).
+               - Human Voice Isolation: Strictly isolates human vocal pitch (70–450Hz) and formant body, rejecting speaker playback echo and environmental noise.
+               - Acoustic Echo Decay Protection (AEDP): 250ms quiet floor prevents room reverb from triggering self-interruption.
+               - Immediate Audio Flush & Turn Cancellation: Clears audio buffers, halts local audio, calls `liveWebSocket.abortTurn()`, and switches to LISTENING instantly.
+               - Voice Lock Preservation: Strictly locks selected voice (`Aoede` for female, `Puck` for male) in Tamil (`ta-IN`) with absolute zero robotic Android TextToSpeech.
+
+            6. **Privacy Guardian & Audit Dashboard (Module 6)**:
+               - Zero-Backend Local Architecture: No external databases or user tracking.
+               - Real-Time Credential Shield: Automatic exclusion of OTPs, UPI PINs, ATM codes, passwords, and banking details across all modules.
+               - Privacy Shield UI: Enhanced `PrivacyShieldActivity` with real-time runtime permission audit (Microphone, Notifications, Accessibility, Contacts) and one-tap Memory Vault clearing.
+
+            7. **Screen Intelligence Engine (Module 7)**:
+               - Least-Privilege Screen Understanding: Combined Accessibility node traversal and MediaProjection frame extraction.
+               - Natural Tamil Visual Q&A: Direct answers to "இந்த screen-ல் என்ன இருக்கு?", "இதில் என்ன error வருகிறது?", and next action suggestions.
+               - On-Screen Privacy Masking: Strict masking of password fields (`node.isPassword`), PINs, and card credentials with `[HIDDEN_CODE]`.
+               - Tool Integration: `describe_screen` and `analyze_screen_error` registered for Gemini Live.
+
+            8. **Vivo Origin Island & System Integrity**:
+               - Seamless integration with Vivo Origin Island ongoing notifications (Notification ID 41).
+               - Zero unauthorized floating windows or bubbles.
+               - Mandatory foreground service notifications preserved.
           files: |
             artifacts/Zara-release.apk
             artifacts/Zara-debug.apk

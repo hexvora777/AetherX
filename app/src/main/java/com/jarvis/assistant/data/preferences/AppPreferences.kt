@@ -94,6 +94,8 @@ class AppPreferences(context: Context) {
         private const val KEY_LAST_GREETING_DATE = "key_last_greeting_date"
         private const val KEY_LAST_INTERACTION_TIMESTAMP = "key_last_interaction_timestamp"
         private const val KEY_EXCLUDED_NOTIF_APPS = "key_excluded_notif_apps"
+        private const val KEY_PREDICTIVE_ASSISTANT_ENABLED = "key_predictive_assistant_enabled"
+        private const val KEY_SMART_BARGE_IN_ENABLED = "key_smart_barge_in_enabled"
     }
 
     var whatsappPin: String
@@ -542,6 +544,14 @@ class AppPreferences(context: Context) {
     var excludedNotificationApps: Set<String>
         get() = prefs.getStringSet(KEY_EXCLUDED_NOTIF_APPS, emptySet()) ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_EXCLUDED_NOTIF_APPS, value).apply()
+
+    var isPredictiveAssistantEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PREDICTIVE_ASSISTANT_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_PREDICTIVE_ASSISTANT_ENABLED, value).apply()
+
+    var isSmartBargeInEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SMART_BARGE_IN_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_SMART_BARGE_IN_ENABLED, value).apply()
 
     fun toggleAppNotificationExclusion(packageName: String): Boolean {
         val current = excludedNotificationApps.toMutableSet()

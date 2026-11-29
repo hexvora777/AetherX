@@ -28,7 +28,8 @@ class MemoryAdapter(
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: MemoryEntity) {
-            binding.tvMemoryFact.text = item.rawText
+            val decryptedText = com.jarvis.assistant.security.KeystoreVaultEncryptor.decrypt(item.rawText)
+            binding.tvMemoryFact.text = decryptedText
             binding.tvMemoryDate.text = item.formattedDate
             binding.tvMemoryCategory.text = item.category.uppercase()
 

@@ -32,15 +32,29 @@ object SmartNotificationAssistant {
     private const val TAG = "SmartNotifAssistant"
 
     enum class NotificationPriority {
-        HIGH,      // Direct chats (WhatsApp, Telegram, SMS, Calls)
+        HIGH,      // Direct chats (WhatsApp, Telegram, SMS, Calls, Delivery)
         MEDIUM,    // Calendar, Reminders, Direct emails
-        LOW        // Promotional, News, System noise (Not announced aloud)
+        LOW        // Promotional, Social likes, System noise (Not announced aloud)
+    }
+
+    enum class NotificationCategory {
+        WHATSAPP,
+        TELEGRAM,
+        GMAIL,
+        SMS,
+        MISSED_CALL,
+        CALENDAR,
+        REMINDERS,
+        DELIVERY,
+        SOCIAL,
+        OTHER
     }
 
     data class QueuedNotification(
         val id: String,
         val packageName: String,
         val appName: String,
+        val category: NotificationCategory,
         val sender: String,
         val text: String,
         val priority: NotificationPriority,
@@ -64,14 +78,43 @@ object SmartNotificationAssistant {
         "com.android.mms",
         "com.google.android.dialer",
         "com.android.dialer",
-        "com.android.server.telecom"
+        "com.android.server.telecom",
+        "com.samsung.android.incallui",
+        "com.vivo.incallui",
+        "in.swiggy.android",
+        "com.application.zomato",
+        "in.amazon.mShop.android.shopping",
+        "com.flipkart.android",
+        "com.grofers.customerapp",
+        "com.dunzo.user",
+        "com.zepto.shopping"
     )
 
     private val MEDIUM_PRIORITY_PACKAGES = setOf(
         "com.google.android.calendar",
+        "com.bbk.calendar",
         "com.google.android.gm",
-        "com.microsoft.office.outlook"
+        "com.google.android.email",
+        "com.microsoft.office.outlook",
+        "com.google.android.keep",
+        "com.google.android.apps.tasks"
     )
+
+    fun detectCategory(packageName: String): NotificationCategory {
+        val lower = packageName.lowercase()
+        return when {
+            lower.contains("whatsapp") -> NotificationCategory.WHATSAPP
+            lower.contains("telegram") -> NotificationCategory.TELEGRAM
+            lower.contains("gm") || lower.contains("email") || lower.contains("outlook") -> NotificationCategory.GMAIL
+            lower.contains("messaging") || lower.contains("mms") -> NotificationCategory.SMS
+            lower.contains("dialer") || lower.contains("telecom") || lower.contains("incallui") -> NotificationCategory.MISSED_CALL
+            lower.contains("calendar") -> NotificationCategory.CALENDAR
+            lower.contains("keep") || lower.contains("tasks") -> NotificationCategory.REMINDERS
+            lower.contains("swiggy") || lower.contains("zomato") || lower.contains("amazon") || lower.contains("flipkart") || lower.contains("blinkit") || lower.contains("zepto") || lower.contains("dunzo") || lower.contains("grofers") -> NotificationCategory.DELIVERY
+            lower.contains("instagram") || lower.contains("twitter") || lower.contains("linkedin") || lower.contains("facebook") -> NotificationCategory.SOCIAL
+            else -> NotificationCategory.OTHER
+        }
+    }
 
     fun onNotificationPosted(context: Context, sbn: StatusBarNotification) {
         val prefs = (context.applicationContext as? JarvisApp)?.preferences
@@ -123,10 +166,13 @@ object SmartNotificationAssistant {
             }
         }
 
+        val category = detectCategory(pkg)
+
         val item = QueuedNotification(
             id = "${sbn.id}_${sbn.postTime}",
             packageName = pkg,
             appName = appName,
+            category = category,
             sender = title.ifBlank { "Someone" },
             text = text,
             priority = priority,
@@ -177,14 +223,38 @@ object SmartNotificationAssistant {
             return
         }
 
+        val pendingCount = announcementQueue.size
         val next = announcementQueue.poll() ?: return
         lastAnnouncementTimeMs = now
 
         val isTamil = prefs.language.contains("Tamil", ignoreCase = true) || prefs.language.contains("Auto")
-        val gentlePrompt = if (isTamil) {
-            "${next.appName}-ல் ${next.sender}-கிட்ட இருந்து ஒரு முக்கியமான செய்தி வந்திருக்கிறது. அதைச் சொல்லட்டுமா?"
+        val appTamil = nextAppNameTamil(next.appName)
+
+        val gentlePrompt = if (pendingCount > 2) {
+            if (isTamil) {
+                "${pendingCount} புதிய முக்கிய அறிவிப்புகள் வந்திருக்கின்றன ($appTamil மற்றும் பிற). கேட்க விருப்பமா?"
+            } else {
+                "You have $pendingCount new priority notifications ($appTamil and others). Would you like to hear them?"
+            }
         } else {
-            "You have a new message from ${next.sender} on ${next.appName}. Would you like me to read it?"
+            when (next.category) {
+                NotificationCategory.MISSED_CALL -> {
+                    if (isTamil) "${next.sender}-கிட்ட இருந்து மிஸ்டு கால் வந்திருக்கு."
+                    else "You have a missed call from ${next.sender}."
+                }
+                NotificationCategory.DELIVERY -> {
+                    if (isTamil) "உங்களுக்கு $appTamil-ல் இருந்து டெலிவரி அப்டேட் வந்திருக்கு. விவரம் சொல்லட்டுமா?"
+                    else "You have a delivery update from ${next.appName}. Would you like the details?"
+                }
+                NotificationCategory.CALENDAR, NotificationCategory.REMINDERS -> {
+                    if (isTamil) "ஒரு முக்கியமான நினைவூட்டல்: '${next.sender}'. கேட்க விருப்பமா?"
+                    else "Reminder: '${next.sender}'. Would you like me to read it?"
+                }
+                else -> {
+                    if (isTamil) "$appTamil-ல் ${next.sender}-கிட்ட இருந்து ஒரு முக்கியமான செய்தி வந்திருக்கிறது. அதை வாசிக்கட்டுமா?"
+                    else "You have a new message from ${next.sender} on ${next.appName}. Would you like me to read it?"
+                }
+            }
         }
 
         service.speakImmediateVoiceResponse(gentlePrompt) {

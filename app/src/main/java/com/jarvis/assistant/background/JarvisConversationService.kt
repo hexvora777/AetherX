@@ -501,7 +501,7 @@ class JarvisConversationService : Service() {
         com.jarvis.assistant.automation.agent.SerializedActionExecutor.cancelAllPendingActions()
     }
 
-    private fun handleBargeInInterruption(initialChunk: ByteArray? = null, timestamp: Long = System.currentTimeMillis()) {
+    fun handleBargeInInterruption(initialChunk: ByteArray? = null, timestamp: Long = System.currentTimeMillis()) {
         Log.i("JarvisService", "BARGE-IN: Aborting speech, cancelling active tasks, and switching to LISTENING immediately.")
         audioPlayer?.flush()
         speechOutputController?.stopAllSpeech()
@@ -759,7 +759,7 @@ class JarvisConversationService : Service() {
         return withContext(Dispatchers.IO) {
             val memoryContext = app.memoryManager.getSystemPromptContext()
             val favSong = app.memoryManager.resolveSongQuery("my favorite song")
-            com.jarvis.assistant.util.PromptGenerator.generateSystemPrompt(
+            val basePrompt = com.jarvis.assistant.util.PromptGenerator.generateSystemPrompt(
                 personality = preferences.personality,
                 userName = preferences.userName,
                 memoryContext = memoryContext,
@@ -770,6 +770,12 @@ class JarvisConversationService : Service() {
                 language = preferences.language,
                 isSilentExecutionMode = preferences.isSilentExecutionMode
             )
+            val vaultFacts = com.jarvis.assistant.memory.PersonalMemoryVault.getMemoryContextForPrompt()
+            if (vaultFacts.isNotBlank()) {
+                basePrompt + "\n" + vaultFacts
+            } else {
+                basePrompt
+            }
         }
     }
 
@@ -856,6 +862,7 @@ class JarvisConversationService : Service() {
                     }
                     speechOutputController?.onGeminiAudioFinished()
                     lastPlaybackEndTime = System.currentTimeMillis()
+                    com.jarvis.assistant.audio.SmartBargeInController.notifyPlaybackEnded()
                     finalizeTurn()
                     com.jarvis.assistant.conversation.ContinuousConversationManager.onPlaybackFinished()
                     com.jarvis.assistant.audio.WakeWordManager.transitionTo(com.jarvis.assistant.audio.VoiceCycleState.RESUMING_WAKE_WORD, "Voice turn completed")
@@ -1504,24 +1511,15 @@ class JarvisConversationService : Service() {
 
                 if (isSpeakerActive) {
                     val hasHeadset = headsetAudioRouter?.isHeadsetConnected() == true
-                    // True Voice Barge-In:
-                    // AudioRecord uses VOICE_COMMUNICATION with AcousticEchoCanceler enabled,
-                    // which cancels out speaker output. When the user speaks, their near-field voice
-                    // raises mic amplitude above the cancellation floor.
-                    // Loudspeaker threshold raised to 0.45f and 10 frames (200ms) to prevent loudspeaker self-interruption.
-                    val bargeInThreshold = if (hasHeadset) 0.20f else 0.45f
-                    val isHumanBargeIn = com.jarvis.assistant.audio.AudioUtils.isHumanVoice(frequencyData)
-
-                    if (amplitude > bargeInThreshold && isHumanBargeIn) {
-                        consecutiveVoicedFrames++
-                        val requiredFrames = if (hasHeadset) 5 else 10
-                        if (consecutiveVoicedFrames >= requiredFrames) {
-                            Log.i("JarvisService", "Voice barge-in triggered! User interrupted speech (amp=$amplitude, hasHeadset=$hasHeadset)")
-                            handleBargeInInterruption(chunk, now)
-                            return@AudioRecorder
-                        }
-                    } else {
-                        consecutiveVoicedFrames = 0
+                    val triggered = com.jarvis.assistant.audio.SmartBargeInController.processFrameDuringPlayback(
+                        service = this@JarvisConversationService,
+                        chunk = chunk,
+                        amplitude = amplitude,
+                        frequencyData = frequencyData,
+                        hasHeadset = hasHeadset
+                    )
+                    if (triggered) {
+                        return@AudioRecorder
                     }
                     return@AudioRecorder
                 }
@@ -2648,19 +2646,19 @@ class JarvisConversationService : Service() {
                             "save" -> {
                                 val text = if (value.isNotBlank()) value else query
                                 val saveKey = if (key.isNotBlank()) key else text.take(30)
-                                app?.memoryRepository?.saveMemory(
-                                    rawText = text,
+                                val saveResult = com.jarvis.assistant.memory.PersonalMemoryVault.saveMemory(
                                     category = category,
                                     key = saveKey,
-                                    value = text
+                                    value = text,
+                                    rawText = text
                                 )
-                                Log.i("ZaraAssistant", "MEMORY_SAVED: [$category] $saveKey")
-                                result.put("success", true)
-                                result.put("message", "Permanently committed to memory in $category: $text")
+                                Log.i("ZaraAssistant", "MEMORY_VAULT_SAVE: [$category] $saveKey - ${saveResult.message}")
+                                result.put("success", saveResult.success)
+                                result.put("message", saveResult.message)
                             }
                             "search" -> {
-                                val memories = app?.memoryRepository?.searchMemories(query) ?: emptyList()
-                                Log.i("ZaraAssistant", "MEMORY_RETRIEVED: Found ${memories.size} memories matching '$query'")
+                                val memories = com.jarvis.assistant.memory.PersonalMemoryVault.queryMemories(query)
+                                Log.i("ZaraAssistant", "MEMORY_VAULT_RETRIEVED: Found ${memories.size} memories matching '$query'")
                                 val arr = org.json.JSONArray()
                                 memories.take(10).forEach { mem ->
                                     arr.put(JSONObject().apply {
@@ -2675,8 +2673,8 @@ class JarvisConversationService : Service() {
                                 result.put("count", memories.size)
                             }
                             "get_all" -> {
-                                val all = app?.memoryRepository?.getAllMemories() ?: emptyList()
-                                Log.i("ZaraAssistant", "MEMORY_RETRIEVED: Retrieved all ${all.size} memories")
+                                val all = com.jarvis.assistant.memory.PersonalMemoryVault.queryMemories("")
+                                Log.i("ZaraAssistant", "MEMORY_VAULT_RETRIEVED: Retrieved all ${all.size} memories")
                                 val arr = org.json.JSONArray()
                                 all.take(30).forEach { mem ->
                                     arr.put(JSONObject().apply {
@@ -2691,16 +2689,15 @@ class JarvisConversationService : Service() {
                                 result.put("count", all.size)
                             }
                             "delete" -> {
-                                val deleted = app?.memoryRepository?.deleteMemoriesByKeyword(query) ?: 0
-                                Log.i("ZaraAssistant", "MEMORY_UPDATED: Deleted $deleted memories matching '$query'")
-                                result.put("success", true)
-                                result.put("deleted_count", deleted)
-                                result.put("message", "Erased $deleted memory records matching '$query'")
+                                val deleted = com.jarvis.assistant.memory.PersonalMemoryVault.deleteMemory(query)
+                                Log.i("ZaraAssistant", "MEMORY_VAULT_DELETED: matching '$query' -> $deleted")
+                                result.put("success", deleted)
+                                result.put("message", if (deleted) "Erased memory record matching '$query'" else "No memory record found matching '$query'")
                             }
                             "clear" -> {
-                                app?.memoryRepository?.clearAll()
-                                result.put("success", true)
-                                result.put("message", "Cleared all permanent memories")
+                                val ok = com.jarvis.assistant.memory.PersonalMemoryVault.clearAll()
+                                result.put("success", ok)
+                                result.put("message", "Cleared all permanent memories from Personal Memory Vault")
                             }
                             else -> {
                                 result.put("success", false)
@@ -2801,6 +2798,57 @@ class JarvisConversationService : Service() {
                                 result.put("success", false)
                                 result.put("message", "Could not find a replyable notification matching '$senderQuery'.")
                             }
+                        }
+                    }
+
+                    "get_predictive_suggestions" -> {
+                        val isTamil = preferences.language.contains("Tamil", ignoreCase = true) || preferences.language.contains("Auto")
+                        val suggestion = com.jarvis.assistant.assistant.PredictiveAssistantEngine.getSpokenSuggestions(this@JarvisConversationService, isTamil)
+                        val allList = com.jarvis.assistant.assistant.PredictiveAssistantEngine.evaluateSuggestions(this@JarvisConversationService)
+                        val jsonArr = org.json.JSONArray()
+                        allList.forEach { s ->
+                            jsonArr.put(org.json.JSONObject().apply {
+                                put("type", s.type.name)
+                                put("suggestion", if (isTamil) s.suggestionTamil else s.suggestionEnglish)
+                                put("explanation", if (isTamil) s.explanationTamil else s.explanationEnglish)
+                            })
+                        }
+                        result.put("success", true)
+                        result.put("suggestion", suggestion)
+                        result.put("message", suggestion)
+                        result.put("all_suggestions", jsonArr)
+                    }
+
+                    "describe_screen" -> {
+                        val isTamil = preferences.language.contains("Tamil", ignoreCase = true) || preferences.language.contains("Auto")
+                        val description = com.jarvis.assistant.screen.ScreenIntelligenceManager.describeScreenForVoice(isTamil)
+                        result.put("success", true)
+                        result.put("description", description)
+                        result.put("message", description)
+                    }
+
+                    "analyze_screen_error" -> {
+                        val isTamil = preferences.language.contains("Tamil", ignoreCase = true) || preferences.language.contains("Auto")
+                        val err = com.jarvis.assistant.screen.ScreenIntelligenceManager.findErrorOnScreen(isTamil)
+                        result.put("success", true)
+                        result.put("error_details", err)
+                        result.put("message", err)
+                    }
+
+                    "execute_autonomous_task" -> {
+                        val goal = args.optString("goal", "")
+                        val isTamil = preferences.language.contains("Tamil", ignoreCase = true) || preferences.language.contains("Auto")
+                        val plan = com.jarvis.assistant.agent.AutonomousTaskAgent.TaskPlanner.plan(goal)
+                        if (plan.requiresConfirmation) {
+                            val prompt = if (isTamil) plan.confirmationPromptTamil ?: "இந்த வேலையை செய்யவா? உறுதிப்படுத்தவும்."
+                            else plan.confirmationPromptEnglish ?: "Shall I proceed with this task? Please confirm."
+                            result.put("success", false)
+                            result.put("requires_confirmation", true)
+                            result.put("spoken_prompt", prompt)
+                            result.put("message", prompt)
+                        } else {
+                            result.put("success", true)
+                            result.put("message", "Task initialized with ${plan.steps.size} steps.")
                         }
                     }
 

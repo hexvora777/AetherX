@@ -972,6 +972,52 @@ class GeminiLiveWebSocket(
                             })
                         })
 
+                        // 33. get_predictive_suggestions
+                        put(JSONObject().apply {
+                            put("name", "get_predictive_suggestions")
+                            put("description", "Gathers proactive contextual recommendations based on calendar events, scheduling conflicts, pending tasks, unread priority messages, and device battery level. Call when user asks 'what should I do next?', 'any advice?', 'இன்றைய பரிந்துரைகள்', or when context calls for proactive assistance.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject())
+                            })
+                        })
+
+                        // 34. describe_screen
+                        put(JSONObject().apply {
+                            put("name", "describe_screen")
+                            put("description", "Analyzes the current on-screen content and interactive elements. Call when the user asks: 'what is on this screen?', 'இந்த screen-ல் என்ன இருக்கு?', 'describe what you see', or needs help navigating.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject())
+                            })
+                        })
+
+                        // 35. analyze_screen_error
+                        put(JSONObject().apply {
+                            put("name", "analyze_screen_error")
+                            put("description", "Inspects active screen for error banners, failure notices, or warning dialogs. Call when the user asks: 'what error is showing?', 'இதில் என்ன error வருகிறது?', 'why did this fail?'.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject())
+                            })
+                        })
+
+                        // 36. execute_autonomous_task
+                        put(JSONObject().apply {
+                            put("name", "execute_autonomous_task")
+                            put("description", "Plans and coordinates a multi-step autonomous task. Call when the user gives complex multi-step goals like organizing reminders, drafting messages, or chaining device actions.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("goal", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "The task goal or instructions requested by user.")
+                                    })
+                                })
+                                put("required", JSONArray().put("goal"))
+                            })
+                        })
+
 
 
                     })

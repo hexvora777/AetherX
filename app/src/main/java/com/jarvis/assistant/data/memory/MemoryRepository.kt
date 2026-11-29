@@ -8,6 +8,10 @@ class MemoryRepository(private val memoryDao: MemoryDao) {
 
     suspend fun getAllMemories(): List<MemoryEntity> = memoryDao.getAllMemories()
 
+    suspend fun getActiveMemories(): List<MemoryEntity> = memoryDao.getActiveMemories()
+
+    suspend fun getMemoriesByCategory(category: String): List<MemoryEntity> = memoryDao.getMemoriesByCategory(category)
+
     fun getMemoriesByCategoryFlow(category: String): Flow<List<MemoryEntity>> {
         return if (category == "All") {
             memoryDao.getAllMemoriesFlow()
@@ -39,6 +43,8 @@ class MemoryRepository(private val memoryDao: MemoryDao) {
         )
         return memoryDao.insertMemory(entity)
     }
+
+    suspend fun insertMemory(memory: MemoryEntity): Long = memoryDao.insertMemory(memory)
 
     suspend fun updateMemory(memory: MemoryEntity) {
         memoryDao.updateMemory(memory)

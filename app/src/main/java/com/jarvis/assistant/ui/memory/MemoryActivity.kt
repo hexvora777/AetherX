@@ -51,6 +51,25 @@ class MemoryActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnAddMemory.setOnClickListener { showAddMemoryDialog() }
         binding.btnExportMemory.setOnClickListener { exportMemoriesAsJson() }
+        binding.btnClearAllMemories.setOnClickListener { confirmClearAllMemories() }
+    }
+
+    private fun confirmClearAllMemories() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Clear All Memories?")
+            .setMessage("This will permanently erase all saved facts from the Keystore-encrypted Personal Memory Vault. This action cannot be undone.")
+            .setPositiveButton("CLEAR ALL") { _, _ ->
+                lifecycleScope.launch {
+                    val success = com.jarvis.assistant.memory.PersonalMemoryVault.clearAll()
+                    if (success) {
+                        Toast.makeText(this@MemoryActivity, "Memory Vault cleared", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@MemoryActivity, "Failed to clear memories", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
     }
 
     private fun exportMemoriesAsJson() {
@@ -61,12 +80,14 @@ class MemoryActivity : AppCompatActivity() {
         try {
             val jsonArray = org.json.JSONArray()
             for (m in allMemories) {
+                val decryptedVal = com.jarvis.assistant.security.KeystoreVaultEncryptor.decrypt(m.value)
+                val decryptedRaw = com.jarvis.assistant.security.KeystoreVaultEncryptor.decrypt(m.rawText)
                 val obj = org.json.JSONObject().apply {
                     put("id", m.id)
                     put("category", m.category)
                     put("key", m.key)
-                    put("value", m.value)
-                    put("rawText", m.rawText)
+                    put("value", decryptedVal)
+                    put("rawText", decryptedRaw)
                     put("timestamp", m.timestamp)
                     put("formattedDate", m.formattedDate)
                     put("importance", m.importance)
@@ -187,10 +208,11 @@ class MemoryActivity : AppCompatActivity() {
     private fun filterAndDisplay() {
         val filtered = allMemories.filter { mem ->
             val matchesCategory = (selectedCategory == "All" || mem.category.equals(selectedCategory, ignoreCase = true))
+            val decryptedRaw = com.jarvis.assistant.security.KeystoreVaultEncryptor.decrypt(mem.rawText)
             val matchesSearch = if (searchQuery.isBlank()) {
                 true
             } else {
-                mem.rawText.contains(searchQuery, ignoreCase = true) ||
+                decryptedRaw.contains(searchQuery, ignoreCase = true) ||
                 mem.key.contains(searchQuery, ignoreCase = true) ||
                 mem.category.contains(searchQuery, ignoreCase = true)
             }
@@ -254,13 +276,13 @@ class MemoryActivity : AppCompatActivity() {
                 val category = spinner.selectedItem.toString()
                 if (fact.isNotBlank()) {
                     lifecycleScope.launch {
-                        memoryRepo.saveMemory(
-                            rawText = fact,
+                        val result = com.jarvis.assistant.memory.PersonalMemoryVault.saveMemory(
                             category = category,
                             key = fact.take(30).trim(),
-                            value = fact
+                            value = fact,
+                            rawText = fact
                         )
-                        Toast.makeText(this@MemoryActivity, "Memory saved", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MemoryActivity, result.message, Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -273,8 +295,9 @@ class MemoryActivity : AppCompatActivity() {
         theme.resolveAttribute(R.attr.themeTextPrimary, tvPrimary, true)
         val textPrimaryColor = if (tvPrimary.data != 0) tvPrimary.data else ContextCompat.getColor(this@MemoryActivity, R.color.text_primary)
 
+        val decryptedFact = com.jarvis.assistant.security.KeystoreVaultEncryptor.decrypt(memory.value)
         val editText = EditText(this).apply {
-            setText(memory.rawText)
+            setText(decryptedFact)
             setTextColor(textPrimaryColor)
             setBackgroundResource(R.drawable.bg_input_field)
             setPadding(24, 24, 24, 24)
@@ -292,10 +315,11 @@ class MemoryActivity : AppCompatActivity() {
                 val newFact = editText.text.toString().trim()
                 if (newFact.isNotBlank()) {
                     lifecycleScope.launch {
+                        val encrypted = com.jarvis.assistant.security.KeystoreVaultEncryptor.encrypt(newFact)
                         memoryRepo.updateMemory(
                             memory.copy(
                                 rawText = newFact,
-                                value = newFact,
+                                value = encrypted,
                                 timestamp = System.currentTimeMillis()
                             )
                         )

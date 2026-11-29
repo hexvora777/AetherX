@@ -54,6 +54,10 @@ class CompanionSettingsActivity : AppCompatActivity() {
         // Daily Briefing
         binding.switchDailyBriefing.isChecked = preferences.isDailyBriefingEnabled
         binding.switchAutoMorningBriefing.isChecked = preferences.autoMorningBriefing
+
+        // Predictive AI & Barge-In
+        binding.switchPredictiveAssistant.isChecked = preferences.isPredictiveAssistantEnabled
+        binding.switchSmartBargeIn.isChecked = preferences.isSmartBargeInEnabled
     }
 
     private fun setupListeners() {
@@ -120,6 +124,14 @@ class CompanionSettingsActivity : AppCompatActivity() {
 
         binding.switchAutoMorningBriefing.setOnCheckedChangeListener { _, isChecked ->
             preferences.autoMorningBriefing = isChecked
+        }
+
+        binding.switchPredictiveAssistant.setOnCheckedChangeListener { _, isChecked ->
+            preferences.isPredictiveAssistantEnabled = isChecked
+        }
+
+        binding.switchSmartBargeIn.setOnCheckedChangeListener { _, isChecked ->
+            preferences.isSmartBargeInEnabled = isChecked
         }
     }
 
