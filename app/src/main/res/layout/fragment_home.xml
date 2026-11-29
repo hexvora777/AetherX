@@ -167,6 +167,58 @@
                 android:layout_marginStart="8dp" />
         </LinearLayout>
 
+        <!-- Audio Waveform Visualizer Bars (v5.7 Reactive Voice Engine) -->
+        <LinearLayout
+            android:id="@+id/layoutWaveformBars"
+            android:layout_width="wrap_content"
+            android:layout_height="24dp"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:visibility="gone"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="2dp">
+
+            <View
+                android:id="@+id/waveBar1"
+                android:layout_width="3dp"
+                android:layout_height="14dp"
+                android:background="@drawable/bg_jarvis_mic_center"
+                android:backgroundTint="?attr/themeAccent"
+                android:layout_marginHorizontal="2dp" />
+
+            <View
+                android:id="@+id/waveBar2"
+                android:layout_width="3dp"
+                android:layout_height="20dp"
+                android:background="@drawable/bg_jarvis_mic_center"
+                android:backgroundTint="?attr/themeAccent"
+                android:layout_marginHorizontal="2dp" />
+
+            <View
+                android:id="@+id/waveBar3"
+                android:layout_width="3.5dp"
+                android:layout_height="24dp"
+                android:background="@drawable/bg_jarvis_mic_center"
+                android:backgroundTint="?attr/themeAccent"
+                android:layout_marginHorizontal="2dp" />
+
+            <View
+                android:id="@+id/waveBar4"
+                android:layout_width="3dp"
+                android:layout_height="18dp"
+                android:background="@drawable/bg_jarvis_mic_center"
+                android:backgroundTint="?attr/themeAccent"
+                android:layout_marginHorizontal="2dp" />
+
+            <View
+                android:id="@+id/waveBar5"
+                android:layout_width="3dp"
+                android:layout_height="12dp"
+                android:background="@drawable/bg_jarvis_mic_center"
+                android:backgroundTint="?attr/themeAccent"
+                android:layout_marginHorizontal="2dp" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/tvHoldHint"
             android:layout_width="wrap_content"

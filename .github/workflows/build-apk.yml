@@ -97,23 +97,35 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.6.4
-          name: "Zara AI Assistant v5.6.4 — Pure Native Gemini Voices & Studio Purge"
+          tag_name: v5.7.0
+          name: "Zara AI Assistant v5.7.0 — Advanced Intelligent Activation & Personal Companion Engine"
           body: |
-            ### Zara AI Assistant v5.6.4 (Release Build 564)
+            ### Zara AI Assistant v5.7.0 (Release Build 570)
             Founder & Lead Architect: Mohanraj (@Hexvora777).
 
-            ### Fixes & Enhancements in v5.6.4:
-            - **Reverted to Original Default Gemini Voices**:
-              - Completely removed the 10 custom voice profiles and Voice Studio screen as requested.
-              - Restored pure official Google Gemini Live neural voices:
-                - Female: `Aoede` (Default Female - Warm, natural, melodious), `Kore` (Gentle, soothing)
-                - Male: `Puck` (Default Male - Engaging, witty, dynamic), `Charon` (Distinguished butler), `Fenrir` (Deep, protective)
-              - Clean Persona & Voice Selection: Directly integrated into Persona Settings with instant voice selection and strict gender locks.
-            - **Zero False Completions & WhatsApp Privacy Auto-Unlock**:
-              - Full preservation of zero-hallucination WhatsApp execution gate (`MessageExecutionGate.kt`).
-              - Full WhatsApp Privacy PIN auto-unlock and in-app search fallback working seamlessly on Vivo OriginOS 6 (Android 16).
-              - All 32 registered backend tools, Origin Island, and continuous conversation preserved.
+            ### What's New in v5.7.0:
+            - **Intelligent Activation Engine**:
+              - Wake-word, manual mic tap, app open, and notification action triggers with unique event IDs and 1200ms debounce.
+              - Context-Aware Greetings: Generates natural, personalized greetings using verified device metrics (battery %, charging status, calendar schedule, unread notifications, time of day).
+              - Adaptive Welcome-Back Mode: Fast, gentle resumption when activated within 3 minutes of a previous conversation.
+              - Reconnection Recovery: Temporary network blips during active sessions never replay repetitive greetings.
+              - Absolute Truthfulness: Zero hallucination of meetings, messages, or low battery states.
+            - **Smart Notification Assistant**:
+              - Non-intrusive voice announcement queue: Prompts user gently during natural conversational pauses; never interrupts speaking or listening turns.
+              - App-wise Priority: WhatsApp, Telegram, SMS Messages, and Phone Calls.
+              - 45s Cooldown Protection against notification spam.
+              - 100% Privacy Lock: OTPs, banking transactions, passwords, ATM/UPI PINs, and CVVs are strictly filtered and suppressed.
+              - Configurable Quiet Hours (10:00 PM – 7:00 AM) and per-app exclusion toggles.
+            - **Smart Daily Briefing**:
+              - Verbal on-demand briefing for "Daily Briefing" or "இன்றைய அப்டேட்" with verified calendar events, tasks, reminders, and low battery advisories (< 20%).
+              - Automatic morning briefing preference support.
+            - **UI & Reactive Audio Waveform Visualizer**:
+              - New Companion & Activation Settings screen (`CompanionSettingsActivity`).
+              - Real-time animated audio waveform visualizer bars reacting dynamically to audio frequency and amplitude on Home.
+              - Time-of-day greeting ("காலை வணக்கம் / Good morning, Mohanraj").
+            - **Core Audio Architecture**:
+              - 100% Pure Gemini Live native neural audio (`Aoede` / `Puck`) with zero robotic Android TextToSpeech.
+              - Full preservation of 32 registered backend tools and zero-hallucination WhatsApp execution gate.
           files: |
             artifacts/Zara-release.apk
             artifacts/Zara-debug.apk

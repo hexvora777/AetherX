@@ -79,6 +79,8 @@ object NotificationRepository {
             .sortedByDescending { it.timestamp }
     }
 
+    fun getActiveNotifications(): List<ZaraNotificationItem> = getActiveList()
+
     fun getUnreadList(): List<ZaraNotificationItem> {
         return getActiveList().filter { !it.isRead }
     }

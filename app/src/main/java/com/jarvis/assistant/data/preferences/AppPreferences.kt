@@ -83,6 +83,17 @@ class AppPreferences(context: Context) {
         private const val KEY_ISLAND_MUSIC_ENABLED = "key_island_music_enabled"
         private const val KEY_ISLAND_NOTIFICATIONS_ENABLED = "key_island_notifications_enabled"
         private const val KEY_WHATSAPP_PIN = "key_whatsapp_pin"
+        private const val KEY_GREETING_ENABLED = "key_greeting_enabled"
+        private const val KEY_NOTIF_ANNOUNCE_ENABLED = "key_notif_announce_enabled"
+        private const val KEY_QUIET_HOURS_ENABLED = "key_quiet_hours_enabled"
+        private const val KEY_QUIET_HOURS_START = "key_quiet_hours_start"
+        private const val KEY_QUIET_HOURS_END = "key_quiet_hours_end"
+        private const val KEY_NOTIF_COOLDOWN = "key_notif_cooldown"
+        private const val KEY_DAILY_BRIEFING_ENABLED = "key_daily_briefing_enabled"
+        private const val KEY_AUTO_MORNING_BRIEFING = "key_auto_morning_briefing"
+        private const val KEY_LAST_GREETING_DATE = "key_last_greeting_date"
+        private const val KEY_LAST_INTERACTION_TIMESTAMP = "key_last_interaction_timestamp"
+        private const val KEY_EXCLUDED_NOTIF_APPS = "key_excluded_notif_apps"
     }
 
     var whatsappPin: String
@@ -482,5 +493,66 @@ class AppPreferences(context: Context) {
 
     fun clearChatHistory() {
         prefs.edit().remove(KEY_CHAT_HISTORY).apply()
+    }
+
+    // -------------------------------------------------------------------------
+    // ZARA AI v5.7 — Companion & Activation Preferences
+    // -------------------------------------------------------------------------
+
+    var isGreetingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_GREETING_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_GREETING_ENABLED, value).apply()
+
+    var isNotificationAnnouncementEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NOTIF_ANNOUNCE_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_NOTIF_ANNOUNCE_ENABLED, value).apply()
+
+    var isQuietHoursEnabled: Boolean
+        get() = prefs.getBoolean(KEY_QUIET_HOURS_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_QUIET_HOURS_ENABLED, value).apply()
+
+    var quietHoursStart: Int
+        get() = prefs.getInt(KEY_QUIET_HOURS_START, 22) // 10 PM
+        set(value) = prefs.edit().putInt(KEY_QUIET_HOURS_START, value.coerceIn(0, 23)).apply()
+
+    var quietHoursEnd: Int
+        get() = prefs.getInt(KEY_QUIET_HOURS_END, 7) // 7 AM
+        set(value) = prefs.edit().putInt(KEY_QUIET_HOURS_END, value.coerceIn(0, 23)).apply()
+
+    var notificationCooldownSeconds: Int
+        get() = prefs.getInt(KEY_NOTIF_COOLDOWN, 45) // 45 seconds cooldown
+        set(value) = prefs.edit().putInt(KEY_NOTIF_COOLDOWN, value.coerceAtLeast(10)).apply()
+
+    var isDailyBriefingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_DAILY_BRIEFING_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_DAILY_BRIEFING_ENABLED, value).apply()
+
+    var autoMorningBriefing: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_MORNING_BRIEFING, false)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_MORNING_BRIEFING, value).apply()
+
+    var lastGreetingDate: String
+        get() = prefs.getString(KEY_LAST_GREETING_DATE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_GREETING_DATE, value).apply()
+
+    var lastInteractionTimestamp: Long
+        get() = prefs.getLong(KEY_LAST_INTERACTION_TIMESTAMP, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_INTERACTION_TIMESTAMP, value).apply()
+
+    var excludedNotificationApps: Set<String>
+        get() = prefs.getStringSet(KEY_EXCLUDED_NOTIF_APPS, emptySet()) ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_EXCLUDED_NOTIF_APPS, value).apply()
+
+    fun toggleAppNotificationExclusion(packageName: String): Boolean {
+        val current = excludedNotificationApps.toMutableSet()
+        val isExcluded = if (current.contains(packageName)) {
+            current.remove(packageName)
+            false
+        } else {
+            current.add(packageName)
+            true
+        }
+        excludedNotificationApps = current
+        return isExcluded
     }
 }

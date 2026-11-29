@@ -156,6 +156,10 @@ class SettingsFragment : Fragment() {
             startActivity(Intent(requireContext(), PersonaActivity::class.java))
         }
 
+        binding.rowCompanionActivation.setOnClickListener {
+            startActivity(Intent(requireContext(), CompanionSettingsActivity::class.java))
+        }
+
         binding.switchSilentMode.setOnCheckedChangeListener { _, isChecked ->
             preferences.isSilentExecutionMode = isChecked
             val msg = if (isChecked) "Silent Execution Mode Enabled" else "Silent Execution Mode Disabled"

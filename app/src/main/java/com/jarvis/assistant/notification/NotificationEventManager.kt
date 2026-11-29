@@ -64,6 +64,7 @@ object NotificationEventManager {
         // All incoming notifications are recorded cleanly in NotificationRepository
         // for on-demand query by ZARA AI when the user asks.
         Log.i(TAG, "Notification received and stored in repository: [${item.appName}] ${item.sender}")
+        SmartNotificationAssistant.onNotificationPosted(context, sbn)
     }
 
     fun onNotificationRemoved(key: String) {

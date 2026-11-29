@@ -290,17 +290,27 @@ class HomeFragment : Fragment() {
 
     private fun updateHomeHeaderAndVoiceStatus() {
         if (_binding == null) return
-        val userName = preferences.userName.ifBlank { "Rehaan" }
+        val userName = preferences.userName.ifBlank { "Mohanraj" }
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        val timeGreeting = when (hour) {
-            in 4..11 -> "Good morning"
-            in 12..16 -> "Good afternoon"
-            in 17..21 -> "Good evening"
-            else -> "Welcome back"
+        val currentLang = preferences.language.ifBlank { "Auto" }
+        val isTamil = currentLang.contains("Tamil", ignoreCase = true) || currentLang.contains("தமிழ்")
+        val timeGreeting = if (isTamil) {
+            when (hour) {
+                in 4..11 -> "காலை வணக்கம்"
+                in 12..16 -> "மதிய வணக்கம்"
+                in 17..21 -> "மாலை வணக்கம்"
+                else -> "வணக்கம்"
+            }
+        } else {
+            when (hour) {
+                in 4..11 -> "Good morning"
+                in 12..16 -> "Good afternoon"
+                in 17..21 -> "Good evening"
+                else -> "Welcome back"
+            }
         }
         binding.tvGreeting.text = "$timeGreeting, $userName"
 
-        val currentLang = preferences.language.ifBlank { "Auto" }
         binding.tvQuickLanguageStatus.text = if (currentLang.contains("Auto", ignoreCase = true)) "Auto" else currentLang
     }
 
@@ -368,6 +378,7 @@ class HomeFragment : Fragment() {
                                 when (status.state) {
                                     ConversationState.LISTENING -> {
                                         setOrbState("listening")
+                                        binding.layoutWaveformBars.visibility = View.VISIBLE
                                         binding.tvListeningStatus.text = "MIC ON • LISTENING..."
                                         binding.tvListeningStatus.setTextColor(Color.parseColor("#10B981"))
                                         binding.tvHoldHint.text = "Speak now • Tap to mute • Hold to power off"
@@ -375,6 +386,7 @@ class HomeFragment : Fragment() {
                                     }
                                     ConversationState.SPEAKING -> {
                                         setOrbState("speaking")
+                                        binding.layoutWaveformBars.visibility = View.VISIBLE
                                         binding.tvListeningStatus.text = "ZARA SPEAKING..."
                                         binding.tvListeningStatus.setTextColor(Color.parseColor("#06B6D4"))
                                         binding.tvHoldHint.text = "Tap mic to interrupt"
@@ -382,6 +394,7 @@ class HomeFragment : Fragment() {
                                     }
                                     ConversationState.THINKING -> {
                                         setOrbState("thinking")
+                                        binding.layoutWaveformBars.visibility = View.GONE
                                         binding.tvListeningStatus.text = "THINKING..."
                                         binding.tvListeningStatus.setTextColor(Color.parseColor("#F59E0B"))
                                         binding.tvHoldHint.text = "Processing request..."
@@ -389,6 +402,7 @@ class HomeFragment : Fragment() {
                                     }
                                     ConversationState.IDLE -> {
                                         setOrbState("idle")
+                                        binding.layoutWaveformBars.visibility = View.GONE
                                         binding.tvListeningStatus.text = "MIC ON • READY"
                                         binding.tvListeningStatus.setTextColor(Color.parseColor("#10B981"))
                                         binding.tvHoldHint.text = "Tap to mute • Hold to power off"
@@ -398,6 +412,7 @@ class HomeFragment : Fragment() {
                             }
                         } else if (isWakeWordEnabled || status.isStandby) {
                             setOrbState("idle")
+                            binding.layoutWaveformBars.visibility = View.GONE
                             binding.tvListeningStatus.text = "ALWAYS READY • SAY 'HEY ZARA'"
                             binding.tvListeningStatus.setTextColor(Color.parseColor("#10B981"))
                             binding.tvHoldHint.text = "Listening for wake word • Tap orb to talk"
@@ -405,6 +420,7 @@ class HomeFragment : Fragment() {
                             binding.dotStatusGlow.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#10B981"))
                         } else {
                             setOrbState("idle")
+                            binding.layoutWaveformBars.visibility = View.GONE
                             binding.tvListeningStatus.text = "ZARA OFF • TAP TO START"
                             binding.tvListeningStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_subtle))
                             binding.tvHoldHint.text = "Tap mic or orb to power on"
@@ -420,6 +436,7 @@ class HomeFragment : Fragment() {
                         val bass = freq.bass
                         val high = freq.high
                         pushExternalAudio(amp, bass, high)
+                        updateWaveformBars(amp, freq.mid, bass, high)
                     }
                 }
 
@@ -593,6 +610,16 @@ class HomeFragment : Fragment() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun updateWaveformBars(amp: Float, mid: Float, bass: Float, high: Float) {
+        if (_binding == null || binding.layoutWaveformBars.visibility != View.VISIBLE) return
+        val clampedAmp = amp.coerceIn(0.05f, 1.0f)
+        binding.waveBar1.scaleY = (0.3f + 1.2f * bass).coerceIn(0.2f, 2.0f)
+        binding.waveBar2.scaleY = (0.4f + 1.4f * mid).coerceIn(0.2f, 2.2f)
+        binding.waveBar3.scaleY = (0.5f + 1.6f * clampedAmp).coerceIn(0.3f, 2.5f)
+        binding.waveBar4.scaleY = (0.4f + 1.3f * high).coerceIn(0.2f, 2.1f)
+        binding.waveBar5.scaleY = (0.3f + 1.1f * bass).coerceIn(0.2f, 1.8f)
+    }
 
     override fun onDestroyView() {
         super.onDestroyView()

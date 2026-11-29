@@ -629,6 +629,12 @@ class JarvisConversationService : Service() {
         speechOutputController?.speakNativeAiAudio(text, onDone)
     }
 
+    fun executeUserVoiceCommand(command: String) {
+        if (command.isNotBlank()) {
+            liveWebSocket?.sendClientContent(command)
+        }
+    }
+
     private fun ensureMicrophoneForegroundService() {
         if (!com.jarvis.assistant.notification.ZaraNotificationManager.isForegroundRunning()) {
             val additionalTypes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -694,8 +700,22 @@ class JarvisConversationService : Service() {
 
         when (intent?.action) {
             ACTION_START_CONVERSATION -> {
+                val activationTriggerStr = intent?.getStringExtra("EXTRA_ACTIVATION_TRIGGER")
+                val pendingCmd = intent?.getStringExtra("EXTRA_PENDING_COMMAND")
+                if (!pendingCmd.isNullOrBlank()) {
+                    pendingCommandUtterance = pendingCmd
+                }
+                val trigger = try {
+                    if (activationTriggerStr != null) {
+                        com.jarvis.assistant.activation.IntelligentActivationEngine.ActivationTrigger.valueOf(activationTriggerStr)
+                    } else {
+                        com.jarvis.assistant.activation.IntelligentActivationEngine.ActivationTrigger.MANUAL_MIC_TAP
+                    }
+                } catch (_: Exception) {
+                    com.jarvis.assistant.activation.IntelligentActivationEngine.ActivationTrigger.MANUAL_MIC_TAP
+                }
                 com.jarvis.assistant.audio.JarvisSoundEffects.playWakeSound()
-                beginActiveConversation()
+                beginActiveConversation(wakeTriggered = (trigger == com.jarvis.assistant.activation.IntelligentActivationEngine.ActivationTrigger.WAKE_WORD))
             }
             ACTION_ENTER_STANDBY -> {
                 if (!_isSessionOn.value) {
@@ -846,6 +866,7 @@ class JarvisConversationService : Service() {
                         stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "AudioPlayer", continueListening = true)
                         setConversationState(ConversationState.LISTENING, "AudioPlayer.isPlaying=false")
                         Log.d("JarvisService", "Speech playback complete. Continuous conversation listening for user's next utterance.")
+                        com.jarvis.assistant.notification.SmartNotificationAssistant.drainQueueIfEligible(this@JarvisConversationService)
                     } else {
                         stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "AudioPlayer", continueListening = false)
                         setConversationState(ConversationState.IDLE, "AudioPlayer.sessionEnded")
@@ -903,17 +924,12 @@ class JarvisConversationService : Service() {
                                     setConversationState(if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE)
                                 }
                                 val pendingCmd = pendingCommandUtterance
-                                if (pendingCmd != null) {
-                                    pendingCommandUtterance = null
-                                    isPendingWakeGreeting = false
-                                    Log.i("ZaraAssistant", "SENDING_PENDING_COMMAND: Dispatching user command '$pendingCmd'")
-                                    liveWebSocket?.sendClientContent(pendingCmd)
-                                } else if (isPendingWakeGreeting) {
-                                    isPendingWakeGreeting = false
-                                    // ZARA AI v4.0 Continuous Conversation:
-                                    // Do NOT inject synthetic "Hey Jarvis" into Gemini Live.
-                                    // Microphone remains open in LISTENING state for user's continuous command.
-                                }
+                                com.jarvis.assistant.activation.IntelligentActivationEngine.onSessionReady(
+                                    this@JarvisConversationService,
+                                    pendingCmd
+                                )
+                                pendingCommandUtterance = null
+                                isPendingWakeGreeting = false
                             }
                         }
 
@@ -3372,6 +3388,7 @@ class JarvisConversationService : Service() {
         com.jarvis.assistant.automation.agent.AgentTaskEngine.resetForSession()
         _isSessionOn.value = false
         finalizeTurn()
+        com.jarvis.assistant.activation.IntelligentActivationEngine.onSessionEnded(this)
         com.jarvis.assistant.island.OriginIslandController.dismiss(this)
 
 
