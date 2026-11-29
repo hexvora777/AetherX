@@ -166,7 +166,7 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/jarvis_card_stroke"
+                    android:background="?attr/themeCardBorder"
                     android:layout_marginTop="12dp"
                     android:layout_marginBottom="12dp" />
 
@@ -255,7 +255,7 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/jarvis_card_stroke"
+                    android:background="?attr/themeCardBorder"
                     android:layout_marginTop="12dp"
                     android:layout_marginBottom="12dp" />
 
@@ -338,7 +338,7 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/jarvis_card_stroke"
+                    android:background="?attr/themeCardBorder"
                     android:layout_marginTop="10dp"
                     android:layout_marginBottom="10dp" />
 
@@ -411,7 +411,7 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/jarvis_card_stroke"
+                    android:background="?attr/themeCardBorder"
                     android:layout_marginTop="12dp"
                     android:layout_marginBottom="12dp" />
 
@@ -500,7 +500,7 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/jarvis_card_stroke"
+                    android:background="?attr/themeCardBorder"
                     android:layout_marginTop="12dp"
                     android:layout_marginBottom="12dp" />
 
