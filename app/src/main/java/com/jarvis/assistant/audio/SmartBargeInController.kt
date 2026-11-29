@@ -36,7 +36,7 @@ object SmartBargeInController {
         service: JarvisConversationService,
         chunk: ByteArray,
         amplitude: Float,
-        frequencyData: FloatArray,
+        frequencyData: AudioFrequencyData,
         hasHeadset: Boolean
     ): Boolean {
         val prefs = (service.applicationContext as? JarvisApp)?.preferences
