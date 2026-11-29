@@ -98,8 +98,8 @@ object PredictiveAssistantEngine {
 
     private suspend fun checkCalendarAndTasks(context: Context, outList: MutableList<PredictiveSuggestion>) {
         try {
-            val app = context.applicationContext as? JarvisApp ?: JarvisApp.instance
-            val tasks = app.taskManager.getPendingTasks()
+            val taskManager = com.jarvis.assistant.organizer.TaskManager(context)
+            val tasks = taskManager.getPendingTasks()
 
             if (tasks.isNotEmpty()) {
                 val highPriority = tasks.filter { it.priority.equals("HIGH", ignoreCase = true) }

@@ -185,7 +185,10 @@ class AutonomousTaskAgent(private val context: Context) {
     object PermissionManager {
         fun checkPermission(context: Context, requiredPermission: String?): Boolean {
             if (requiredPermission.isNullOrBlank()) return true
-            return PermissionHelper.hasPermission(context, requiredPermission)
+            return androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                requiredPermission
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         }
     }
 
