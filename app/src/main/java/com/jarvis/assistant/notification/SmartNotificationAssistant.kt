@@ -162,7 +162,7 @@ object SmartNotificationAssistant {
         val service = JarvisConversationService.activeInstance ?: return
         if (!JarvisConversationService.isSessionOn.value) return
 
-        val currentState = service.conversationState.value
+        val currentState = JarvisConversationService.conversationState.value
         // NEVER interrupt speaking or thinking turns
         if (currentState == ConversationState.SPEAKING || currentState == ConversationState.THINKING) {
             Log.d(TAG, "Assistant is currently busy ($currentState). Postponing notification announcement.")

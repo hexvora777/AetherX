@@ -448,7 +448,7 @@ class JarvisConversationService : Service() {
         return overlap >= 0.62f
     }
 
-    private fun setConversationState(state: ConversationState, reason: String = "direct") {
+    fun setConversationState(state: ConversationState, reason: String = "direct") {
         val sm = stateMachine
         if (sm != null) {
             when (state) {

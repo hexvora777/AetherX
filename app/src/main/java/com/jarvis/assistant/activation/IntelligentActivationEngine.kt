@@ -130,7 +130,7 @@ object IntelligentActivationEngine {
         // 1. If user provided a specific command, dispatch command turn immediately
         if (!pendingCommand.isNullOrBlank()) {
             event?.isHandled = true
-            service.liveWebSocket?.sendClientContent(pendingCommand)
+            service.executeUserVoiceCommand(pendingCommand)
             hasSpokenGreetingInCurrentSession = true
             return
         }
@@ -199,7 +199,7 @@ object IntelligentActivationEngine {
             hasSpokenGreetingInCurrentSession = true
             prefs.lastInteractionTimestamp = now
             service.setConversationState(ConversationState.THINKING, "Generating context greeting")
-            service.liveWebSocket?.sendClientContent(prompt)
+            service.executeUserVoiceCommand(prompt)
             Log.i(TAG, "Dispatched Contextual Greeting to Gemini Live: isWelcomeBack=$isWelcomeBack, trigger=${event.trigger}")
         }
     }
