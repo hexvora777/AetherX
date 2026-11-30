@@ -97,10 +97,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.8.4
-          name: "Zara AI Assistant v5.8.4 — Pure Vivo Origin Island System Integration"
+          tag_name: v5.9.0
+          name: "Zara AI Assistant v5.9.0 — AURA Autonomous Multimodal Intelligence"
           body: |
-            ### Zara AI Assistant v5.8.4 (Release Build 584)
+            ### Zara AI Assistant v5.9.0 (Release Build 590)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English
@@ -109,44 +109,52 @@ jobs:
 
             ---
 
-            ### System Updates in v5.8.4:
-            1. **Clean Removal of Living Buddy Mascot Overlay**:
-               - Removed floating companion overlay, canvas mascot engine, and overlay windows.
-               - Removed unneeded Compose dependencies, optimizing binary size and build performance.
-               - Zero unauthorized overlay windows or background overlay services.
+            ### Major Architecture Upgrades in v5.9.0 (AURA Integration):
 
-            2. **Pure Vivo Origin Island Native System Integration**:
-               - 100% Preserved & Synchronized native Vivo Origin Island integration (Notification ID 41).
-               - Real-time status capsule: Listening, Thinking, Speaking, Live Task Progress, and Media Marquee.
-               - Runtime hardware compatibility detection via `DeviceCompatibilityManager`.
-               - Dedicated Vivo Origin Island Center settings screen.
+            1. **Zara Accessibility Engine (`ZaraAccessibilityService`)**:
+               - Structured JSON UI tree serialization: `{ "package": "...", "elements": [ { "id": "...", "type": "...", "text": "...", "bounds": [...], "clickable": true, "editable": false } ] }`.
+               - Element discovery by ID, text, role, description, and clickable/editable status.
+               - Full gesture suite: `tap(x, y)`, `doubleTap(x, y)`, `longPress(x, y)`, `scroll(direction, distance)`, `swipe(x1, y1, x2, y2)`.
+               - Global navigation: Back, Home, Recents, Notifications, QuickSettings.
 
-            3. **Centralized Audio & Session Architecture**:
-               - Shared `ZaraSessionManager` and `ZaraInterfaceStateManager` coordinating atomic, deduplicated state transitions.
-               - Exactly ONE microphone session, ONE Gemini Live WebSocket connection, ONE audio playback pipeline.
-               - Zero duplicate greetings, zero duplicate voice responses, zero conflicting status events.
+            2. **Screen Intelligence Engine**:
+               - MediaProjection & Hardware Buffer screen capture (`ZaraScreenCaptureManager`).
+               - On-device Google ML Kit Text Recognition (`ZaraOCRManager` with `com.google.mlkit:text-recognition:16.0.1`).
+               - Spatial visual grounding (`ZaraVisualGroundingEngine`) fusing accessibility node bounds with OCR bounding boxes.
+               - Multi-modal screen context payload generator (`ZaraScreenContext`) and natural conversational screen reader (`ZaraScreenReader`) in Tamil and English.
 
-            4. **Real-World Action Execution Preserved**:
-               - Full suite of 40 verified capabilities across phone calls, contacts, SMS, device toggles, alarms, and notifications.
-               - 9 Expressive States: `IDLE`, `LISTENING`, `THINKING`, `SPEAKING`, `HAPPY`, `CURIOUS`, `ERROR`, `TASK_PROGRESS`, `SLEEPING`.
-               - Soundwave Reactive Mouth & Aura synchronized directly with Gemini Live audio levels (`audioLevel`).
-               - Touch Gestures: Single Tap (Open ZARA), Double Tap (Activate Voice Conversation), Long Press (Quick Actions), Drag-and-Snap to edge, Swipe-down to temporarily dismiss.
-               - Battery-Saver Mode and Inactivity Auto-dimming.
+            3. **Autonomous Task Agent (`ZaraAgent`)**:
+               - Explicit finite state machine: `IDLE` → `PLANNING` → `EXECUTING` → `VERIFYING` → `COMPLETED` / `FAILED` / `CANCELLED` (`ZaraTaskStateManager`).
+               - Intelligent multi-step decomposition & dynamic recovery (`ZaraTaskPlanner`).
+               - Real post-action verification on Android UI before claiming success (`ZaraActionVerifier`).
 
-            2. **Vivo Origin Island Native System Integration**:
-               - 100% Preserved & Synchronized native Vivo Origin Island integration (Notification ID 41).
-               - Real-time status capsule: Listening, Thinking, Speaking, Live Task Progress, and Media Marquee.
-               - Runtime hardware compatibility detection via `DeviceCompatibilityManager`.
-               - Zero fake bubbles or unneeded overlays on Vivo T5 Pro.
+            4. **5-Tier Action Routing (`ZaraActionRouter`)**:
+               - Tier 1: Instantaneous System Intents (Calls, Alarms, Timers, Flashlight, Volume, Battery, Apps).
+               - Tier 2: Media & Notification Controls (MediaSession, NotificationListener, RemoteInput).
+               - Tier 3: Curated Deep Links (YouTube, Spotify, Google Maps, Chrome).
+               - Tier 4: Connected Services (Personal Memory Vault, Room Database, Telegram/WhatsApp staging).
+               - Tier 5: Accessibility UI Automation Fallback (Only when Tiers 1-4 cannot fulfill the action).
 
-            3. **Centralized Dual Interface State Architecture**:
-               - Shared `ZaraSessionManager` and `ZaraInterfaceStateManager` coordinating atomic, deduplicated state transitions.
-               - Exactly ONE microphone session, ONE Gemini Live WebSocket connection, ONE audio playback pipeline.
-               - Zero duplicate greetings, zero duplicate voice responses, zero conflicting status events.
+            5. **Custom Keyboard / Input Method Service (`ZaraKeyboardService`)**:
+               - High-speed direct Unicode typing into active `InputConnection` across WhatsApp, Chrome, Notes, and all apps.
+               - Flawless Tamil script and English typing without keyboard switching.
+               - Direct IME operations: `typeText()`, `clearFocusedText()`, `deleteBackwards()`, `sendEnterKey()`.
+               - Registered with `android.permission.BIND_INPUT_METHOD` and `@xml/method`.
 
-            4. **Independent Dual Controls**:
-               - Fully independent Enable/Disable settings for Living Buddy and Origin Island.
-               - Dedicated `DualInterfaceSettingsActivity` with live interactive preview, character selector, size choices (S/M/L), gesture mappings, and hardware detection badges.
+            6. **In-Process Model Context Protocol (MCP) Tool Server (`com.jarvis.assistant.mcp`)**:
+               - Standardized JSON-RPC 2.0 / MCP tool server (`ZaraMCPServer`).
+               - Standardized tool catalog (`ZaraToolRegistry`): `launch_app`, `capture_screen`, `read_screen_elements`, `ocr_screen`, `inspect_screen`, `tap`, `double_tap`, `long_press`, `scroll`, `swipe`, `type_text`, `clear_text`, `press_key`, `set_volume`, `set_flashlight`, `get_notifications`, `get_device_status`.
+               - Standardized typed schemas and execution pipeline (`ZaraToolExecutor`, `ZaraToolResult`).
+
+            7. **Security Guard & Sensitive Data Privacy Shield**:
+               - Strict policy enforcement blocking money transfers, UPI, OTP forwarding, credential theft, and factory resets (`ZaraSecurityGuard`).
+               - Real-time regex and node masking for passwords, PINs, OTPs, CVVs, and credit card numbers (`ZaraSensitiveDataFilter`).
+               - Immediate hardware/software Emergency Stop kill-switch (`ZaraEmergencyStop`).
+
+            8. **Gemini Live 24kHz Voice Preservation**:
+               - 100% Native Gemini Live WebSocket audio (`Aoede` / `Puck`) in Tamil (`ta-IN`) and English.
+               - Zero Android TextToSpeech in the conversational pipeline.
+               - Single microphone pipeline with Smart Barge-In (`SmartBargeInController`) and acoustic echo decay protection.
 
             5. **Real-World Action Execution Preserved**:
                - Full suite of 40 verified capabilities across phone calls, contacts, SMS, device toggles, alarms, and notifications.

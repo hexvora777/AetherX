@@ -2857,9 +2857,13 @@ class JarvisConversationService : Service() {
 
 
                     else -> {
-                        Log.w("JarvisService", "Unknown toolCall name: $name")
-                        result.put("success", false)
-                        result.put("message", "Unknown tool: $name")
+                        Log.i("JarvisService", "Routing toolCall '$name' via ZaraToolExecutor")
+                        val mcpRes = com.jarvis.assistant.mcp.ZaraToolExecutor.executeTool(this@JarvisConversationService, name, args)
+                        result.put("success", !mcpRes.isError)
+                        result.put("message", mcpRes.text)
+                        for ((k, v) in mcpRes.data) {
+                            result.put(k, v)
+                        }
                     }
                 }
 
