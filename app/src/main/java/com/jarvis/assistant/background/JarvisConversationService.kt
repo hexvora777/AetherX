@@ -2330,20 +2330,14 @@ class JarvisConversationService : Service() {
                         result.put("message", msg)
                     }
 
-                    "call_contact" -> {
-                        val contact = args.optString("contact_name", "").trim()
+                    "call_contact", "call_phone_or_contact" -> {
                         audioPlayer?.flush()
-                        val callResult = com.jarvis.assistant.util.ContactCaller.callContact(this@JarvisConversationService, contact)
-                        val (ok, msg) = when (callResult) {
-                            is com.jarvis.assistant.util.ContactCaller.CallResult.Success -> Pair(true, "Calling ${callResult.contact.name}.")
-                            is com.jarvis.assistant.util.ContactCaller.CallResult.NoMatch -> Pair(false, "Could not find contact $contact.")
-                            is com.jarvis.assistant.util.ContactCaller.CallResult.MultipleMatches -> Pair(false, "Multiple contacts found for $contact.")
-                            is com.jarvis.assistant.util.ContactCaller.CallResult.MissingContactsPermission -> Pair(false, "Contacts permission is not granted, so Zara cannot look up that saved contact.")
-                            is com.jarvis.assistant.util.ContactCaller.CallResult.MissingCallPermission -> Pair(false, "Phone call permission is not granted.")
-                            is com.jarvis.assistant.util.ContactCaller.CallResult.CallFailed -> Pair(false, "Could not place phone call.")
+                        val res = com.jarvis.assistant.action.ZaraCommandRouter.routeToolCall(this@JarvisConversationService, name, args)
+                        val keys = res.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            result.put(k, res.get(k))
                         }
-                        result.put("success", ok)
-                        result.put("message", msg)
                     }
 
                     "set_volume" -> {
@@ -2849,6 +2843,15 @@ class JarvisConversationService : Service() {
                         } else {
                             result.put("success", true)
                             result.put("message", "Task initialized with ${plan.steps.size} steps.")
+                        }
+                    }
+
+                    "manage_contacts", "manage_communication", "manage_device_control" -> {
+                        val res = com.jarvis.assistant.action.ZaraCommandRouter.routeToolCall(this@JarvisConversationService, name, args)
+                        val keys = res.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            result.put(k, res.get(k))
                         }
                     }
 

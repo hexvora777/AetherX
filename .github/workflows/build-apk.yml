@@ -97,47 +97,72 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.8.0
-          name: "Zara AI Assistant v5.8.0 — Advanced Intelligence & Autonomous Companion System"
+          tag_name: v5.8.1
+          name: "Zara AI Assistant v5.8.1 — Real-World Android Action Execution & Intelligence"
           body: |
-            ### Zara AI Assistant v5.8.0 (Release Build 580)
+            ### Zara AI Assistant v5.8.1 (Release Build 581)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English
             Audio Architecture: 100% Pure Gemini Live WebSocket Native 24kHz PCM (Aoede / Puck)
+            Golden Rule: UNDERSTAND → PLAN → EXECUTE → VERIFY → RESPOND
 
             ---
 
-            ### What's New in v5.8.0:
-            1. **Notification Intelligence Engine (Module 1)**:
-               - Smart Notification Understanding across 10 distinct categories: WhatsApp, Telegram, Gmail, SMS, Missed Calls, Calendar, Reminders, Delivery (Swiggy, Zomato, Amazon, Flipkart, Blinkit, Zepto), and Social Media.
-               - Conversational Spoken Announcements: Natural Tamil announcement templates for single, grouped, delivery, and reminder notifications.
-               - Non-Intrusive Announcement Queue: Automatically pauses announcements during speaking or thinking turns; delivers gently during natural conversational pauses.
-               - Mandatory Confirmation: Asks user consent ("அதை வாசிக்கட்டுமா?", "பதில் அனுப்பட்டுமா?") before reading message bodies or dispatching replies.
+            ### Master Implementation & Upgrades in v5.8.1:
+            1. **Universal Command Understanding Engine (Module 1)**:
+               - Central `ZaraCommandUnderstandingEngine` parsing Natural Tamil, Tanglish, English, and mixed commands.
+               - Deep entity extraction: phone numbers (normalizing -ku suffixes), Tamil contact aliases (Amma, Appa, Thambi, Akka), dates/times (naalaikku, innaikku, 7 manikku), app names, and message content.
+               - Multi-turn conversational memory via `ZaraConversationContextManager`.
 
-            2. **Personal Memory Vault (Module 2)**:
-               - Hardware Keystore-Backed Encryption: AES-256-GCM authenticated encryption for all user facts with zero unencrypted storage.
-               - 8 Specialized Categories: Preferences, Language, Voice, FavoriteApps, Projects, Reminders, Tasks, and ExplicitlySaved.
-               - Conversational Recall: Stored facts are automatically decrypted and injected into the Gemini Live system prompt.
-               - Memory Vault UI: Enhanced MemoryActivity with search, filtering, transparent encryption/decryption, JSON export, and single-tap confirmed "Clear All".
-               - Voice Memory Tool: `manage_memory` wired to PersonalMemoryVault with sensitivity filtering.
+            2. **Real Phone Call Execution (Module 2)**:
+               - Supports direct raw number dialing and saved contact lookup.
+               - Uses `Intent.ACTION_CALL` when `CALL_PHONE` permission is granted.
+               - Gracefully falls back to pre-filled `Intent.ACTION_DIAL` when direct calling is unavailable, with clear user instructions. Zero fake call completions.
 
-            3. **Autonomous Task Agent (Module 3)**:
-               - Multi-Step Task Execution Engine: Unified architecture featuring TaskPlanner, TaskExecutor, PermissionManager, ActionValidator, ConfirmationManager, TaskExecutionHistory, and FailureRecoveryManager.
-               - Strict Confirmation Policy: Enforces mandatory verbal or visual confirmation for high-risk actions (sending WhatsApp/SMS, purchases, file deletions).
-               - Contextual Recovery: Friendly recovery guidance in Tamil and English when prerequisites are missing.
-               - Tool Integration: `execute_autonomous_task` tool registered for Gemini Live.
+            3. **Real Contact Management (Module 3)**:
+               - Direct saving to `ContactsContract` when permitted, with fallback to prefilled `Intent.ACTION_INSERT`.
+               - Verification check against `ContactsContract` before reporting success.
+               - Searching and displaying contact phone numbers.
 
-            4. **Predictive AI Assistant (Module 4)**:
-               - Proactive Context Engine: Gathers authorized device state (calendar, pending tasks, unread priority messages, battery level).
-               - Scheduling Conflict Detection: Identifies overlapping meetings and prompts user to reschedule.
-               - Low Battery Advisory: Generates power-saving suggestions when battery drops below 20% while unplugged.
-               - User Opt-Out Toggle: `isPredictiveAssistantEnabled` configurable in CompanionSettingsActivity.
-               - Tool Integration: `get_predictive_suggestions` tool registered for Gemini Live.
+            4. **Smart Communication & Messaging (Module 4)**:
+               - Direct SMS dispatch via `SmsManager` with mandatory confirmation gate.
+               - Pre-filled SMS and Email draft generation (`ACTION_SENDTO`).
+               - WhatsApp message staging with optional privacy PIN auto-unlock.
 
-            5. **Smart Barge-In & Advanced Voice Control (Module 5)**:
-               - Real-Time Microphone Energy Monitoring: Dedicated `SmartBargeInController` with adaptive VAD thresholds (0.20f for headset, 0.45f for loudspeaker).
-               - Human Voice Isolation: Strictly isolates human vocal pitch (70–450Hz) and formant body, rejecting speaker playback echo and environmental noise.
+            5. **Smart Phone Controls & System Settings (Module 5)**:
+               - Hardware Flashlight toggle via `CameraManager` with verification.
+               - Media Volume percent adjustment with `AudioManager`.
+               - Battery level and charging status reporting via `BatteryManager`.
+               - Storage analysis (Free & Total GB) via `StatFs`.
+               - Wi-Fi and Bluetooth settings navigation with honest reporting of Android security restrictions.
+
+            6. **Alarm, Reminder & Calendar Utilities (Module 6)**:
+               - Accurate time parsing for alarms, reminders, and calendar events.
+               - Verified alarm creation via `AlarmClock` and system APIs.
+               - Agenda and schedule conflict detection via `CalendarManager`.
+
+            7. **Smart App Control (Module 7)**:
+               - Dynamic app resolution and launching via `AppLauncher`.
+               - Dual app instance support.
+               - Chrome web navigation and search.
+
+            8. **Notification Intelligence & Briefing (Module 8)**:
+               - Categorization across WhatsApp, Telegram, Gmail, SMS, Missed Calls, and Deliveries.
+               - Spoken Tamil summaries with OTP/PIN/password exclusion.
+
+            9. **Personal Memory Vault (Module 9)**:
+               - Hardware Keystore-backed AES-256-GCM encrypted persistence.
+               - Automatic prompt injection for conversational recall.
+
+            10. **Autonomous Task Agent & Central Architecture (Modules 10 & 13)**:
+                - Unified architecture: `ZaraCapabilityRegistry`, `ZaraCommandRouter`, `ZaraActionPlanner`, `ZaraActionExecutor`, `ZaraExecutionVerifier`, `ZaraPermissionManager`, `ZaraConfirmationManager`, `ZaraErrorRecoveryManager`, and `ZaraActionHistoryManager`.
+                - Explicit execution statuses: `SUCCESS`, `PARTIAL_SUCCESS`, `NEEDS_PERMISSION`, `NEEDS_CONFIRMATION`, `UNSUPPORTED`, `FAILED`, `CANCELLED`.
+
+            11. **Native Gemini Live Voice Preservation (Module 14)**:
+                - 100% Native Gemini Live neural voice (`Aoede` / `Puck`) in Tamil (`ta-IN`).
+                - Zero Android TextToSpeech in the conversational pipeline.
+                - Smart barge-in with acoustic echo decay protection.
                - Acoustic Echo Decay Protection (AEDP): 250ms quiet floor prevents room reverb from triggering self-interruption.
                - Immediate Audio Flush & Turn Cancellation: Clears audio buffers, halts local audio, calls `liveWebSocket.abortTurn()`, and switches to LISTENING instantly.
                - Voice Lock Preservation: Strictly locks selected voice (`Aoede` for female, `Puck` for male) in Tamil (`ta-IN`) with absolute zero robotic Android TextToSpeech.

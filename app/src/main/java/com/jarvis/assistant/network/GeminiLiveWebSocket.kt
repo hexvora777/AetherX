@@ -475,16 +475,23 @@ class GeminiLiveWebSocket(
                         // 10. call_contact
                         put(JSONObject().apply {
                             put("name", "call_contact")
-                            put("description", "Places a standard phone call to a saved contact by spoken name, e.g. \"call mom\", \"call Rahul\", \"phone Dad\".")
+                            put("description", "Places a standard phone call to a saved contact name (e.g. 'call mom', 'Amma-ku call pannu', 'call Rahul') or to a raw phone number (e.g. 'call 9876543210', '9876543210 number-ku call pannu'). If direct call permission is not available, safely opens the prefilled dialer.")
                             put("parameters", JSONObject().apply {
                                 put("type", "OBJECT")
                                 put("properties", JSONObject().apply {
                                     put("contact_name", JSONObject().apply {
                                         put("type", "STRING")
-                                        put("description", "The contact's name as the user said it, e.g. \"mom\", \"Rahul\".")
+                                        put("description", "The contact's name as the user said it, e.g. 'mom', 'Amma', 'Rahul'.")
+                                    })
+                                    put("phone_number", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Optional raw phone number digits to call (e.g. '9876543210', '+919876543210').")
+                                    })
+                                    put("target", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Spoken target (either name or number).")
                                     })
                                 })
-                                put("required", JSONArray().put("contact_name"))
                             })
                         })
 
@@ -1015,6 +1022,90 @@ class GeminiLiveWebSocket(
                                     })
                                 })
                                 put("required", JSONArray().put("goal"))
+                            })
+                        })
+
+                        // 37. manage_contacts
+                        put(JSONObject().apply {
+                            put("name", "manage_contacts")
+                            put("description", "Saves a new contact to the phone or searches saved contacts. Actions: 'save' (saves contact name and phone number) or 'search'. E.g. 'Indha number Mohan nu save pannu', 'Save 9876543210 as Mohan', 'Search contact Mohan'.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("action", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Action to perform: 'save' or 'search'.")
+                                    })
+                                    put("name", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "The name of the contact.")
+                                    })
+                                    put("phone_number", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "The phone number to save or search.")
+                                    })
+                                    put("email", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Optional email address.")
+                                    })
+                                })
+                                put("required", JSONArray().put("action").put("name"))
+                            })
+                        })
+
+                        // 38. manage_communication
+                        put(JSONObject().apply {
+                            put("name", "manage_communication")
+                            put("description", "Handles SMS and email communication: 'send_sms' (sends SMS if confirmed), 'draft_sms' (prepares SMS draft in Messages app), 'draft_email' (prepares email draft). E.g. 'Indha message-ku reply prepare pannu', 'Send SMS to Rahul', 'Draft message to Mom'.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("action", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Action: 'send_sms', 'draft_sms', or 'draft_email'.")
+                                    })
+                                    put("recipient", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Recipient contact name or phone number/email.")
+                                    })
+                                    put("message", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "The message content or text.")
+                                    })
+                                    put("subject", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Optional email subject.")
+                                    })
+                                    put("confirmed", JSONObject().apply {
+                                        put("type", "BOOLEAN")
+                                        put("description", "True if user already verbally confirmed sending.")
+                                    })
+                                })
+                                put("required", JSONArray().put("action").put("recipient").put("message"))
+                            })
+                        })
+
+                        // 39. manage_device_control
+                        put(JSONObject().apply {
+                            put("name", "manage_device_control")
+                            put("description", "Controls device hardware settings and inspects device state: 'wifi' (opens Wi-Fi settings/panel), 'bluetooth' (opens Bluetooth settings), 'battery' (checks battery percentage and charging status), 'flashlight' (turns torch on/off), 'storage' (checks free/total storage), 'volume' (sets volume percent), 'brightness' (sets brightness percent). E.g. 'Wi-Fi on pannu', 'Bluetooth on pannu', 'Battery level sollu', 'Torch on'.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("action", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Action: 'wifi', 'bluetooth', 'battery', 'flashlight', 'storage', 'volume', or 'brightness'.")
+                                    })
+                                    put("enabled", JSONObject().apply {
+                                        put("type", "BOOLEAN")
+                                        put("description", "True to turn on/enable, false to turn off/disable.")
+                                    })
+                                    put("percentage", JSONObject().apply {
+                                        put("type", "INTEGER")
+                                        put("description", "Percentage level from 0 to 100 for volume or brightness.")
+                                    })
+                                })
+                                put("required", JSONArray().put("action"))
                             })
                         })
 

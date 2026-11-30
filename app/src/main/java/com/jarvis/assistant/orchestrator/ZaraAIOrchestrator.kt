@@ -96,6 +96,19 @@ class ZaraAIOrchestrator(private val context: Context) {
             }
         }
 
+        // Priority 1.5: High-Speed Universal Action Routing (Tamil, Tanglish, English Commands)
+        val directResult = kotlinx.coroutines.runBlocking {
+            com.jarvis.assistant.action.ZaraCommandRouter.routeSpokenUtterance(context, utterance)
+        }
+        if (directResult != null) {
+            val isTamil = utterance.any { it in '\u0B80'..'\u0BFF' } ||
+                    listOf("pannu", "sollu", "vai", "edunga", "anupu", "thira", "amma", "appa").any { utterance.contains(it, ignoreCase = true) }
+            val feedback = if (isTamil && directResult.messageTamil.isNotBlank()) directResult.messageTamil else directResult.messageEnglish
+            Log.i(TAG, "Direct action executed by ZaraCommandRouter: ${directResult.capabilityId} -> $feedback")
+            onVocalFeedback(feedback)
+            return true
+        }
+
         // Priority 2: Category A Direct Execution (Zero Confirmation Needed)
         // High-speed local execution (< 50ms): Open Instagram, Open ChatGPT, Open YouTube, etc.
         val parsed = CommandParser.parse(utterance)
