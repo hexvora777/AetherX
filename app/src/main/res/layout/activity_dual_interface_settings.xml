@@ -187,10 +187,10 @@
                         android:background="@drawable/bg_jarvis_card"
                         android:layout_marginTop="16dp">
 
-                        <com.jarvis.assistant.dualinterface.LivingBuddyOverlayView
+                        <com.jarvis.assistant.dualinterface.buddy.LivingBuddyView
                             android:id="@+id/buddyPreviewView"
-                            android:layout_width="100dp"
-                            android:layout_height="100dp"
+                            android:layout_width="110dp"
+                            android:layout_height="110dp"
                             android:layout_gravity="center" />
 
                         <TextView
@@ -263,6 +263,13 @@
                                 android:text="Happy" />
 
                             <com.google.android.material.chip.Chip
+                                android:id="@+id/chipStateExcited"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Excited" />
+
+                            <com.google.android.material.chip.Chip
                                 android:id="@+id/chipStateCurious"
                                 style="@style/Widget.Material3.Chip.Filter"
                                 android:layout_width="wrap_content"
@@ -270,11 +277,46 @@
                                 android:text="Curious" />
 
                             <com.google.android.material.chip.Chip
+                                android:id="@+id/chipStateSleepy"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Sleepy" />
+
+                            <com.google.android.material.chip.Chip
                                 android:id="@+id/chipStateSleeping"
                                 style="@style/Widget.Material3.Chip.Filter"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Sleeping" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipStateDizzy"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Dizzy" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipStateAngry"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Angry" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipStateSurprised"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Surprised" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipStateError"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Error" />
                         </com.google.android.material.chip.ChipGroup>
                     </HorizontalScrollView>
 

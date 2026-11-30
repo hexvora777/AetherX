@@ -13,6 +13,7 @@ import com.jarvis.assistant.dualinterface.DeviceCompatibilityManager
 import com.jarvis.assistant.dualinterface.InterfaceSettingsManager
 import com.jarvis.assistant.dualinterface.LivingBuddyController
 import com.jarvis.assistant.dualinterface.ZaraInterfaceStateManager
+import com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine
 import com.jarvis.assistant.util.ThemeManager
 
 /**
@@ -120,18 +121,22 @@ class DualInterfaceSettingsActivity : AppCompatActivity() {
         binding.chipGroupExpressions.setOnCheckedStateChangeListener { _, checkedIds ->
             val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
             val (state, label) = when (checkedId) {
-                binding.chipStateListening.id -> Pair(BuddyState.LISTENING, "Listening (Attentive Aura)")
-                binding.chipStateThinking.id -> Pair(BuddyState.THINKING, "Thinking (Orbiting Star)")
-                binding.chipStateSpeaking.id -> Pair(BuddyState.SPEAKING, "Speaking (Soundwave Reactive)")
-                binding.chipStateHappy.id -> Pair(BuddyState.HAPPY, "Happy (^ ‿ ^)")
-                binding.chipStateCurious.id -> Pair(BuddyState.CURIOUS, "Curious (?)")
-                binding.chipStateSleeping.id -> Pair(BuddyState.SLEEPING, "Sleeping (Zzz)")
-                else -> Pair(BuddyState.IDLE, "Idle (Gentle Breathing)")
+                binding.chipStateListening.id -> Pair(BuddyStateMachine.State.LISTENING, "Listening (Attentive Aura)")
+                binding.chipStateThinking.id -> Pair(BuddyStateMachine.State.THINKING, "Thinking (Orbiting Star)")
+                binding.chipStateSpeaking.id -> Pair(BuddyStateMachine.State.SPEAKING, "Speaking (Soundwave Reactive)")
+                binding.chipStateHappy.id -> Pair(BuddyStateMachine.State.HAPPY, "Happy (^ ‿ ^)")
+                binding.chipStateExcited.id -> Pair(BuddyStateMachine.State.EXCITED, "Excited (Awesome! ✨)")
+                binding.chipStateCurious.id -> Pair(BuddyStateMachine.State.CURIOUS, "Curious (?)")
+                binding.chipStateSleepy.id -> Pair(BuddyStateMachine.State.SLEEPY, "Sleepy (Yawning)")
+                binding.chipStateSleeping.id -> Pair(BuddyStateMachine.State.SLEEPING, "Sleeping (Deep Rest)")
+                binding.chipStateDizzy.id -> Pair(BuddyStateMachine.State.DIZZY, "Dizzy (Shaken @ _ @)")
+                binding.chipStateAngry.id -> Pair(BuddyStateMachine.State.ANGRY, "Angry (Too Many Taps >_<)")
+                binding.chipStateSurprised.id -> Pair(BuddyStateMachine.State.SURPRISED, "Surprised (Oh! O_O)")
+                binding.chipStateError.id -> Pair(BuddyStateMachine.State.ERROR, "Error (Something Went Wrong)")
+                else -> Pair(BuddyStateMachine.State.NORMAL, "Idle (Gentle Breathing)")
             }
-            binding.buddyPreviewView.currentState = state
-            if (state == BuddyState.SPEAKING) {
-                binding.buddyPreviewView.audioLevel = 0.75f
-            }
+            binding.buddyPreviewView.stateMachine.transitionTo(state)
+            binding.buddyPreviewView.audioLevel = if (state == BuddyStateMachine.State.SPEAKING) 0.75f else 0f
             binding.tvPreviewStateLabel.text = "Preview: ${settings.buddyCharacter.displayName} • $label"
         }
 

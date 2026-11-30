@@ -97,10 +97,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.8.2
-          name: "Zara AI Assistant v5.8.2 — Living Buddy + Vivo Origin Island Dual Interface Integration"
+          tag_name: v5.8.3
+          name: "Zara AI Assistant v5.8.3 — Living Buddy 2.0 (Gemmy-Inspired Native Mascot Engine)"
           body: |
-            ### Zara AI Assistant v5.8.2 (Release Build 582)
+            ### Zara AI Assistant v5.8.3 (Release Build 583)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English
@@ -109,15 +109,47 @@ jobs:
 
             ---
 
-            ### Master Implementation & Dual Interface Upgrades in v5.8.2:
-            1. **Living Buddy Animated Floating AI Mascot Companion**:
-               - Original, cute, premium floating mascot overlay across Android apps with `SYSTEM_ALERT_WINDOW`.
-               - 5 Original Character Mascots:
-                 * **Aetheria**: Ethereal Cyan Spirit with glowing aura wings, halo ring, and pulsing core.
-                 * **Nova**: Cosmic Starlight Kitten with celestial ears, starry cheeks, and collar charm.
-                 * **Cosmo**: Futuristic Cyber-Bot with gloss titanium visor, magnetic side discs, and LED matrix smile.
-                 * **Lumi**: Bioluminescent Cloud Jelly with floating ambient droplets and wavy tentacles.
-                 * **Spark**: Energetic Ember Sprite with spiky lightning ear tufts and fiery particle aura.
+            ### Master Implementation: Living Buddy 2.0 (Gemmy-Inspired Native Mascot Engine):
+            1. **Native Vector Geometry Mascot Art Engine (`BuddyArt.kt`)**:
+               - Handcrafted mathematical vector art inspired by the cute Gemmy floating companion.
+               - Soft lavender, violet, and purple color palette with soft organic curves.
+               - DJ headphones with glowing purple "Z" earcups and adjustable band.
+               - Curled antenna with a radiant glowing golden 5-pointed star at the tip.
+               - Expressive anime eyes with deep midnight pupils, iris gradients, starlight diamond glints, and natural blinks.
+               - Preallocated paths, paints, and shaders: ZERO allocations in the frame loop (120fps smooth).
+
+            2. **Second-Order Damped Spring Physics System (`BuddySpring.kt` & `BuddySimulation.kt`)**:
+               - Damped harmonic oscillator models for squash/stretch, body tilt, antenna lag, hands, feet, hover buoyancy, and head bob.
+               - Kinematic momentum simulation with fling velocity, air drag, and bouncy screen edge restitution.
+               - Dynamic contact shadow with perspective scaling and alpha attenuation.
+
+            3. **Zero-Allocation Vector Particle Engine (`BuddyParticleEngine.kt`)**:
+               - Object-pooled particle systems emitting sparkling stars, floating hearts, sleepy Zzz bubbles, anger veins, and real-time voice soundwaves.
+
+            4. **13 Reactive Mascot Emotional States (`BuddyStateMachine.kt`)**:
+               - `NORMAL` (Floating / Breathing), `LISTENING` (Attentive Aura), `THINKING` (Orbiting Star / Sparkles), `SPEAKING` (Reactive Mouth & Audio Waves).
+               - `HAPPY` (Cute Smile & Floating Hearts), `EXCITED` (Bouncy Dance & Star Bursts), `CURIOUS` (Head Tilt & Questioning Eyes).
+               - `SLEEPY` (Yawning & Eye Droop), `SLEEPING` (Curled Up Deep Rest & Floating Zzz).
+               - `DIZZY` (Shaken Orbiting Stars & Spiral Eyes), `ANGRY` (Too Many Taps & Anger Vein), `SURPRISED` (Wide Eyes & Exclamation Rays), `ERROR` (Sad Teardrop).
+
+            5. **Precision Multi-Gesture Touch Engine (`BuddyGestureController.kt`)**:
+               - Single Tap: Jump reaction with cute Tamil/English speech bubbles.
+               - Double Tap: Direct Gemini Live voice conversation activation.
+               - Drag: Dynamic directional squash & stretch with inertia.
+               - Fling: Momentum throw with screen edge bounce physics.
+               - Shake: Dizzy mode with spiral eyes and orbiting stars.
+               - Rapid Tap: Playful angry pouting mode.
+               - Long Press: Quick action menu (Dance, Nap, Talk, Hide, Settings, Open App).
+
+            6. **Autonomous Behaviour Schedule & 3-Tier Battery Manager (`BuddyLifecycleManager.kt`)**:
+               - Realistic micro-behaviors: spontaneous blinks, double-blinks, gaze wander, random hops, yawns.
+               - 3-tier power modes: ACTIVE (60/120fps) -> IDLE (30fps) -> DEEP REST (0 CPU frame parking after 50s idle).
+               - Automatic lifecycle pause when screen turns off or overlay is hidden.
+
+            7. **Dual Interface Synchronization with Vivo Origin Island**:
+               - 100% coexists with native Vivo Origin Island (Notification ID 41).
+               - Shared `ZaraSessionManager` and `ZaraInterfaceStateManager` guarantee single microphone, single WebSocket, and zero conflicting voice events.
+               - Independent toggle settings in `DualInterfaceSettingsActivity` with live interactive 12-state mascot preview.
                - 9 Expressive States: `IDLE`, `LISTENING`, `THINKING`, `SPEAKING`, `HAPPY`, `CURIOUS`, `ERROR`, `TASK_PROGRESS`, `SLEEPING`.
                - Soundwave Reactive Mouth & Aura synchronized directly with Gemini Live audio levels (`audioLevel`).
                - Touch Gestures: Single Tap (Open ZARA), Double Tap (Activate Voice Conversation), Long Press (Quick Actions), Drag-and-Snap to edge, Swipe-down to temporarily dismiss.

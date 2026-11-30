@@ -43,7 +43,7 @@ class LivingBuddyController private constructor(private val appContext: Context)
     private val settingsManager = InterfaceSettingsManager(appContext)
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private var buddyView: LivingBuddyOverlayView? = null
+    private var buddyView: com.jarvis.assistant.dualinterface.buddy.LivingBuddyView? = null
     private var windowParams: WindowManager.LayoutParams? = null
     private var isAttached = false
 
@@ -121,33 +121,28 @@ class LivingBuddyController private constructor(private val appContext: Context)
             y = posY.coerceIn(dp(30), screenH - sizePx - dp(30))
         }
 
-        val view = LivingBuddyOverlayView(appContext).apply {
-            character = settingsManager.buddyCharacter
-            animationIntensity = settingsManager.buddyAnimationIntensity
-            isBatterySaverActive = settingsManager.buddyBatterySaver
-            currentState = ZaraSessionManager.currentState.value
+        val view = com.jarvis.assistant.dualinterface.buddy.LivingBuddyView(appContext).apply {
+            simulation.setScreenBounds(screenW, screenH, sizePx)
+            simulation.posX = posX.toFloat()
+            simulation.posY = posY.toFloat()
 
-            onSingleTapListener = {
-                handleSingleTap()
-            }
-
-            onDoubleTapListener = {
-                handleDoubleTap()
-            }
-
-            onLongPressListener = {
-                handleLongPress()
-            }
-
-            onPositionChangedListener = { newX, newY ->
+            simulation.onPositionChangedListener = { newX, newY ->
                 if (settingsManager.buddyRememberPosition) {
-                    settingsManager.buddyPosX = newX
-                    settingsManager.buddyPosY = newY
+                    settingsManager.buddyPosX = newX.toInt()
+                    settingsManager.buddyPosY = newY.toInt()
                 }
             }
 
-            onDismissListener = {
-                tempHideBuddy()
+            gestureController.onSingleTapListener = {
+                handleSingleTap()
+            }
+
+            gestureController.onDoubleTapListener = {
+                handleDoubleTap()
+            }
+
+            gestureController.onLongPressListener = {
+                handleLongPress()
             }
         }
 
@@ -156,7 +151,7 @@ class LivingBuddyController private constructor(private val appContext: Context)
             buddyView = view
             windowParams = params
             isAttached = true
-            Log.i(TAG, "Living Buddy attached successfully at ($posX, $posY)")
+            Log.i(TAG, "Living Buddy 2.0 attached successfully at ($posX, $posY)")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to attach Living Buddy overlay: ${e.message}", e)
         }
@@ -193,21 +188,32 @@ class LivingBuddyController private constructor(private val appContext: Context)
 
     fun updateState(state: BuddyState, detail: String? = null) {
         mainHandler.post {
-            buddyView?.currentState = state
+            val buddyState = when (state) {
+                BuddyState.IDLE -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.NORMAL
+                BuddyState.LISTENING -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.LISTENING
+                BuddyState.THINKING -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.THINKING
+                BuddyState.SPEAKING -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.SPEAKING
+                BuddyState.HAPPY -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.HAPPY
+                BuddyState.CURIOUS -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.CURIOUS
+                BuddyState.ERROR -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.ERROR
+                BuddyState.TASK_PROGRESS -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.THINKING
+                BuddyState.SLEEPING -> com.jarvis.assistant.dualinterface.buddy.BuddyStateMachine.State.SLEEPING
+            }
+            buddyView?.stateMachine?.transitionTo(buddyState)
+            if (!detail.isNullOrBlank()) {
+                buddyView?.showSpeechBubble(detail)
+            }
         }
     }
 
     fun updateAudioLevel(level: Float) {
         mainHandler.post {
-            buddyView?.audioLevel = level
+            buddyView?.art?.audioLevel = level
         }
     }
 
     fun updateCharacter(character: BuddyCharacter) {
         settingsManager.buddyCharacter = character
-        mainHandler.post {
-            buddyView?.character = character
-        }
     }
 
     fun updateSize(size: String) {
@@ -222,6 +228,8 @@ class LivingBuddyController private constructor(private val appContext: Context)
                 val sizePx = dp(sizeDp)
                 windowParams?.width = sizePx
                 windowParams?.height = sizePx
+                val dm = appContext.resources.displayMetrics
+                buddyView?.simulation?.setScreenBounds(dm.widthPixels, dm.heightPixels, sizePx)
                 try {
                     windowManager.updateViewLayout(buddyView, windowParams)
                 } catch (e: Exception) {
@@ -233,10 +241,6 @@ class LivingBuddyController private constructor(private val appContext: Context)
 
     fun updateAnimationIntensity(intensity: String) {
         settingsManager.buddyAnimationIntensity = intensity
-        mainHandler.post {
-            buddyView?.animationIntensity = intensity
-            buddyView?.setAnimationsEnabled(intensity != "off")
-        }
     }
 
     // -------------------------------------------------------------------------
