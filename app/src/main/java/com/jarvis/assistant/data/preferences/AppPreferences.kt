@@ -96,6 +96,23 @@ class AppPreferences(context: Context) {
         private const val KEY_EXCLUDED_NOTIF_APPS = "key_excluded_notif_apps"
         private const val KEY_PREDICTIVE_ASSISTANT_ENABLED = "key_predictive_assistant_enabled"
         private const val KEY_SMART_BARGE_IN_ENABLED = "key_smart_barge_in_enabled"
+
+        // Living Buddy & Dual Interface Constants
+        private const val KEY_BUDDY_ENABLED = "key_buddy_enabled"
+        private const val KEY_BUDDY_CHARACTER = "key_buddy_character"
+        private const val KEY_BUDDY_SIZE = "key_buddy_size"
+        private const val KEY_BUDDY_ANIM_INTENSITY = "key_buddy_anim_intensity"
+        private const val KEY_BUDDY_GESTURE_TAP = "key_buddy_gesture_tap"
+        private const val KEY_BUDDY_GESTURE_DOUBLE_TAP = "key_buddy_gesture_double_tap"
+        private const val KEY_BUDDY_GESTURE_LONG_PRESS = "key_buddy_gesture_long_press"
+        private const val KEY_BUDDY_AUTO_HIDE = "key_buddy_auto_hide"
+        private const val KEY_BUDDY_AUTO_HIDE_DELAY = "key_buddy_auto_hide_delay"
+        private const val KEY_BUDDY_REMEMBER_POSITION = "key_buddy_remember_position"
+        private const val KEY_BUDDY_POS_X = "key_buddy_pos_x"
+        private const val KEY_BUDDY_POS_Y = "key_buddy_pos_y"
+        private const val KEY_BUDDY_BATTERY_SAVER = "key_buddy_battery_saver"
+        private const val KEY_BUDDY_HIDDEN_BY_USER = "key_buddy_hidden_by_user"
+        private const val KEY_ISLAND_SHOW_TASK_PROGRESS = "key_island_show_task_progress"
     }
 
     var whatsappPin: String
@@ -113,6 +130,66 @@ class AppPreferences(context: Context) {
     var isIslandNotificationsEnabled: Boolean
         get() = prefs.getBoolean(KEY_ISLAND_NOTIFICATIONS_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_ISLAND_NOTIFICATIONS_ENABLED, value).apply()
+
+    var isIslandShowTaskProgress: Boolean
+        get() = prefs.getBoolean(KEY_ISLAND_SHOW_TASK_PROGRESS, true)
+        set(value) = prefs.edit().putBoolean(KEY_ISLAND_SHOW_TASK_PROGRESS, value).apply()
+
+    var isBuddyEnabled: Boolean
+        get() = prefs.getBoolean(KEY_BUDDY_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_BUDDY_ENABLED, value).apply()
+
+    var buddyCharacter: String
+        get() = prefs.getString(KEY_BUDDY_CHARACTER, "Aetheria") ?: "Aetheria"
+        set(value) = prefs.edit().putString(KEY_BUDDY_CHARACTER, value).apply()
+
+    var buddySize: String
+        get() = prefs.getString(KEY_BUDDY_SIZE, "medium") ?: "medium"
+        set(value) = prefs.edit().putString(KEY_BUDDY_SIZE, value).apply()
+
+    var buddyAnimationIntensity: String
+        get() = prefs.getString(KEY_BUDDY_ANIM_INTENSITY, "full") ?: "full"
+        set(value) = prefs.edit().putString(KEY_BUDDY_ANIM_INTENSITY, value).apply()
+
+    var buddyGestureTap: String
+        get() = prefs.getString(KEY_BUDDY_GESTURE_TAP, "open_zara") ?: "open_zara"
+        set(value) = prefs.edit().putString(KEY_BUDDY_GESTURE_TAP, value).apply()
+
+    var buddyGestureDoubleTap: String
+        get() = prefs.getString(KEY_BUDDY_GESTURE_DOUBLE_TAP, "start_voice") ?: "start_voice"
+        set(value) = prefs.edit().putString(KEY_BUDDY_GESTURE_DOUBLE_TAP, value).apply()
+
+    var buddyGestureLongPress: String
+        get() = prefs.getString(KEY_BUDDY_GESTURE_LONG_PRESS, "quick_menu") ?: "quick_menu"
+        set(value) = prefs.edit().putString(KEY_BUDDY_GESTURE_LONG_PRESS, value).apply()
+
+    var buddyAutoHide: Boolean
+        get() = prefs.getBoolean(KEY_BUDDY_AUTO_HIDE, false)
+        set(value) = prefs.edit().putBoolean(KEY_BUDDY_AUTO_HIDE, value).apply()
+
+    var buddyAutoHideDelaySec: Int
+        get() = prefs.getInt(KEY_BUDDY_AUTO_HIDE_DELAY, 30)
+        set(value) = prefs.edit().putInt(KEY_BUDDY_AUTO_HIDE_DELAY, value).apply()
+
+    var buddyRememberPosition: Boolean
+        get() = prefs.getBoolean(KEY_BUDDY_REMEMBER_POSITION, true)
+        set(value) = prefs.edit().putBoolean(KEY_BUDDY_REMEMBER_POSITION, value).apply()
+
+    var buddyPosX: Int
+        get() = prefs.getInt(KEY_BUDDY_POS_X, -1)
+        set(value) = prefs.edit().putInt(KEY_BUDDY_POS_X, value).apply()
+
+    var buddyPosY: Int
+        get() = prefs.getInt(KEY_BUDDY_POS_Y, -1)
+        set(value) = prefs.edit().putInt(KEY_BUDDY_POS_Y, value).apply()
+
+    var buddyBatterySaver: Boolean
+        get() = prefs.getBoolean(KEY_BUDDY_BATTERY_SAVER, true)
+        set(value) = prefs.edit().putBoolean(KEY_BUDDY_BATTERY_SAVER, value).apply()
+
+    var buddyIsHiddenByUser: Boolean
+        get() = prefs.getBoolean(KEY_BUDDY_HIDDEN_BY_USER, false)
+        set(value) = prefs.edit().putBoolean(KEY_BUDDY_HIDDEN_BY_USER, value).apply()
 
     var isOwnerVoiceEnabled: Boolean
         get() = prefs.getBoolean(KEY_OWNER_VOICE_ENABLED, false)

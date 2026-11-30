@@ -249,11 +249,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         viewModel.refreshSettings()
         val prefs = com.jarvis.assistant.JarvisApp.instance.preferences
-        // Only integrate Island if natively supported by the device hardware/firmware
-        val islandManager = com.jarvis.assistant.island.ZaraIslandManager.getInstance(this)
-        if (prefs.isIslandEnabled && islandManager.isNativeSupported()) {
-            islandManager.showIsland()
-        }
+        // Synchronize Dual Interfaces (Living Buddy & Vivo Origin Island)
+        com.jarvis.assistant.dualinterface.ZaraInterfaceStateManager.syncInterfaces(this)
         // Ensure background wake-word listening service is active in standby ONLY if no voice session is active
         if (PermissionHelper.hasRecordAudioPermission(this) && PermissionHelper.hasNotificationPermission(this)) {
             val isLive = JarvisConversationService.isSessionOn.value

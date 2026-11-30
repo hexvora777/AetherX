@@ -124,10 +124,11 @@ class SettingsFragment : Fragment() {
             else -> "Light Theme"
         }
 
-        // Origin Island
-        val hasOverlay = com.jarvis.assistant.island.ZaraIslandManager.getInstance(requireContext()).hasOverlayPermission()
-        val islandActive = preferences.isIslandEnabled && hasOverlay
-        binding.tvOriginIslandBadge.text = if (islandActive) "ACTIVE" else if (preferences.isIslandEnabled) "GRANT PERMISSION" else "OFF"
+        // Origin Island & Living Buddy Dual Interface
+        val islandManager = com.jarvis.assistant.island.ZaraIslandManager.getInstance(requireContext())
+        val isNative = islandManager.isNativeSupported()
+        val islandActive = preferences.isIslandEnabled && isNative
+        binding.tvOriginIslandBadge.text = if (islandActive) "NATIVE ACTIVE" else if (preferences.isIslandEnabled) "FALLBACK" else "OFF"
         binding.tvOriginIslandBadge.setTextColor(if (islandActive) Color.parseColor("#10B981") else ContextCompat.getColor(requireContext(), R.color.accent_sapphire))
         binding.tvOriginIslandBadge.setBackgroundResource(if (islandActive) R.drawable.bg_jarvis_status_badge_green else R.drawable.bg_jarvis_status_badge)
     }
@@ -194,11 +195,11 @@ class SettingsFragment : Fragment() {
         }
 
         binding.rowOverlayAvatars.setOnClickListener {
-            startActivity(Intent(requireContext(), OverlayAvatarActivity::class.java))
+            startActivity(Intent(requireContext(), DualInterfaceSettingsActivity::class.java))
         }
 
         binding.rowOriginIsland.setOnClickListener {
-            showOriginIslandDialog()
+            startActivity(Intent(requireContext(), DualInterfaceSettingsActivity::class.java))
         }
 
         binding.rowDefaultAssistant.setOnClickListener {

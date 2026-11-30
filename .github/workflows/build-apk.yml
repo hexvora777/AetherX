@@ -97,10 +97,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.8.1
-          name: "Zara AI Assistant v5.8.1 — Real-World Android Action Execution & Intelligence"
+          tag_name: v5.8.2
+          name: "Zara AI Assistant v5.8.2 — Living Buddy + Vivo Origin Island Dual Interface Integration"
           body: |
-            ### Zara AI Assistant v5.8.1 (Release Build 581)
+            ### Zara AI Assistant v5.8.2 (Release Build 582)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English
@@ -109,11 +109,37 @@ jobs:
 
             ---
 
-            ### Master Implementation & Upgrades in v5.8.1:
-            1. **Universal Command Understanding Engine (Module 1)**:
-               - Central `ZaraCommandUnderstandingEngine` parsing Natural Tamil, Tanglish, English, and mixed commands.
-               - Deep entity extraction: phone numbers (normalizing -ku suffixes), Tamil contact aliases (Amma, Appa, Thambi, Akka), dates/times (naalaikku, innaikku, 7 manikku), app names, and message content.
-               - Multi-turn conversational memory via `ZaraConversationContextManager`.
+            ### Master Implementation & Dual Interface Upgrades in v5.8.2:
+            1. **Living Buddy Animated Floating AI Mascot Companion**:
+               - Original, cute, premium floating mascot overlay across Android apps with `SYSTEM_ALERT_WINDOW`.
+               - 5 Original Character Mascots:
+                 * **Aetheria**: Ethereal Cyan Spirit with glowing aura wings, halo ring, and pulsing core.
+                 * **Nova**: Cosmic Starlight Kitten with celestial ears, starry cheeks, and collar charm.
+                 * **Cosmo**: Futuristic Cyber-Bot with gloss titanium visor, magnetic side discs, and LED matrix smile.
+                 * **Lumi**: Bioluminescent Cloud Jelly with floating ambient droplets and wavy tentacles.
+                 * **Spark**: Energetic Ember Sprite with spiky lightning ear tufts and fiery particle aura.
+               - 9 Expressive States: `IDLE`, `LISTENING`, `THINKING`, `SPEAKING`, `HAPPY`, `CURIOUS`, `ERROR`, `TASK_PROGRESS`, `SLEEPING`.
+               - Soundwave Reactive Mouth & Aura synchronized directly with Gemini Live audio levels (`audioLevel`).
+               - Touch Gestures: Single Tap (Open ZARA), Double Tap (Activate Voice Conversation), Long Press (Quick Actions), Drag-and-Snap to edge, Swipe-down to temporarily dismiss.
+               - Battery-Saver Mode and Inactivity Auto-dimming.
+
+            2. **Vivo Origin Island Native System Integration**:
+               - 100% Preserved & Synchronized native Vivo Origin Island integration (Notification ID 41).
+               - Real-time status capsule: Listening, Thinking, Speaking, Live Task Progress, and Media Marquee.
+               - Runtime hardware compatibility detection via `DeviceCompatibilityManager`.
+               - Zero fake bubbles or unneeded overlays on Vivo T5 Pro.
+
+            3. **Centralized Dual Interface State Architecture**:
+               - Shared `ZaraSessionManager` and `ZaraInterfaceStateManager` coordinating atomic, deduplicated state transitions.
+               - Exactly ONE microphone session, ONE Gemini Live WebSocket connection, ONE audio playback pipeline.
+               - Zero duplicate greetings, zero duplicate voice responses, zero conflicting status events.
+
+            4. **Independent Dual Controls**:
+               - Fully independent Enable/Disable settings for Living Buddy and Origin Island.
+               - Dedicated `DualInterfaceSettingsActivity` with live interactive preview, character selector, size choices (S/M/L), gesture mappings, and hardware detection badges.
+
+            5. **Real-World Action Execution Preserved**:
+               - Full suite of 40 verified capabilities across phone calls, contacts, SMS, device toggles, alarms, and notifications.
 
             2. **Real Phone Call Execution (Module 2)**:
                - Supports direct raw number dialing and saved contact lookup.
