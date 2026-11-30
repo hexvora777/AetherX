@@ -3990,7 +3990,6 @@ class JarvisConversationService : Service() {
         com.jarvis.assistant.audio.WakeWordManager.logEvent("SERVICE_DESTROYED", "JarvisConversationService destroyed")
         com.jarvis.assistant.audio.WakeWordManager.logEvent("AUDIO_ENGINE_STOPPED", "Audio engine stopped in onDestroy")
         com.jarvis.assistant.island.ZaraIslandManager.getInstance(this).hideIsland()
-        com.jarvis.assistant.dualinterface.LivingBuddyController.getInstance(this).hideBuddy()
         taskProgressOverlayJob?.cancel()
         taskProgressOverlayJob = null
         taskProgressOverlay?.remove()

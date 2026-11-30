@@ -194,10 +194,6 @@ class SettingsFragment : Fragment() {
             startActivity(Intent(requireContext(), PermissionActivity::class.java))
         }
 
-        binding.rowOverlayAvatars.setOnClickListener {
-            startActivity(Intent(requireContext(), DualInterfaceSettingsActivity::class.java))
-        }
-
         binding.rowOriginIsland.setOnClickListener {
             startActivity(Intent(requireContext(), DualInterfaceSettingsActivity::class.java))
         }
