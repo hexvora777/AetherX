@@ -16,6 +16,7 @@ import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.ui.home.MainActivity
+import com.jarvis.assistant.ui.settings.DualInterfaceSettingsActivity
 
 /**
  * ZARA AI — Living Buddy Floating Overlay Controller
