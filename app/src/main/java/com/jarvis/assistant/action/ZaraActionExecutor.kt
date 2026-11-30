@@ -913,13 +913,14 @@ object ZaraActionExecutor {
     // 8. Screen Intelligence (Module 11)
     // -------------------------------------------------------------------------
     fun executeScreenExplain(context: Context): ZaraCapabilityRegistry.ExecutionResult {
-        val desc = ScreenIntelligenceManager.describeScreenForVoice(context)
+        val descTamil = ScreenIntelligenceManager.describeScreenForVoice(true)
+        val descEnglish = ScreenIntelligenceManager.describeScreenForVoice(false)
         return ZaraCapabilityRegistry.ExecutionResult(
             capabilityId = ZaraCapabilityRegistry.CapabilityId.SCREEN_EXPLAIN,
             status = ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,
             isVerified = true,
-            messageTamil = desc,
-            messageEnglish = desc
+            messageTamil = descTamil,
+            messageEnglish = descEnglish
         )
     }
 }
