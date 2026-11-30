@@ -25,7 +25,7 @@ import com.jarvis.assistant.organizer.CalendarManager
 import com.jarvis.assistant.organizer.ReminderManager
 import com.jarvis.assistant.organizer.TaskManager
 import com.jarvis.assistant.organizer.ZaraUtilityCommandParser
-import com.jarvis.assistant.security.ScreenIntelligenceManager
+import com.jarvis.assistant.screen.ScreenIntelligenceManager
 import com.jarvis.assistant.util.ActivityLauncherHelper
 import com.jarvis.assistant.util.AppLauncher
 import com.jarvis.assistant.util.ContactCaller

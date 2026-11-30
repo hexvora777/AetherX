@@ -16,6 +16,6 @@ object ZaraNotificationBriefingManager {
     }
 
     fun hasUnreadPriorityNotifications(context: Context): Boolean {
-        return SmartNotificationAssistant.getSummaryQueue(context).isNotEmpty()
+        return SmartNotificationAssistant.getPendingSummaryText(false) != null
     }
 }
