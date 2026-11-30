@@ -23,9 +23,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.data.model.ConversationState
-import com.jarvis.assistant.dualinterface.DualInterfaceSettingsActivity
 import com.jarvis.assistant.dualinterface.InterfaceSettingsManager
 import com.jarvis.assistant.ui.home.MainActivity
+import com.jarvis.assistant.ui.settings.DualInterfaceSettingsActivity
+import kotlin.math.min
 
 /**
  * ZARA AI Living Buddy 2.0 — Master Floating Mascot Component
@@ -111,6 +112,7 @@ class LivingBuddyView @JvmOverloads constructor(
         }
 
     var taskProgressPercent: Int = 0
+    var animationIntensity: String = "full"
 
     // Speech Bubble properties
     var speechBubbleText: String? = null
