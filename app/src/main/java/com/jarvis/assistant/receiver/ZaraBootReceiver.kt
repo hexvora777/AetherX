@@ -27,6 +27,10 @@ class ZaraBootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_MY_PACKAGE_REPLACED ||
             action == "android.intent.action.QUICKBOOT_POWERON"
         ) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                Log.i(TAG, "Skipping background microphone FGS launch on API ${android.os.Build.VERSION.SDK_INT}; standby starts when app opens.")
+                return
+            }
             if (PermissionHelper.hasRecordAudioPermission(context) &&
                 PermissionHelper.hasNotificationPermission(context)
             ) {
@@ -36,8 +40,8 @@ class ZaraBootReceiver : BroadcastReceiver() {
                     }
                     ContextCompat.startForegroundService(context, serviceIntent)
                     Log.i(TAG, "Zara background wake-word service started successfully on boot/update.")
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to start Zara background service: ${e.message}", e)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Failed to start Zara background service: ${t.message}", t)
                 }
             } else {
                 Log.w(TAG, "Permissions not yet granted; skipping automatic service launch on boot.")

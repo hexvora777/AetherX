@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -730,10 +731,22 @@ class JarvisConversationService : Service() {
         speechOutputController = com.jarvis.assistant.audio.ZaraSpeechOutputController(this) { state ->
             setConversationState(state, "speechOutputController")
         }
-        ensureMicrophoneForegroundService()
+        try {
+            ensureMicrophoneForegroundService()
+        } catch (t: Throwable) {
+            Log.w("JarvisService", "onCreate foreground promotion deferred: ${t.message}")
+        }
         headsetAudioRouter = com.jarvis.assistant.audio.HeadsetAudioRouter(applicationContext)
-        com.jarvis.assistant.dualinterface.ZaraInterfaceStateManager.syncInterfaces(this)
-        com.jarvis.assistant.telecom.CallAssistantManager.getInstance(this).startListening()
+        try {
+            com.jarvis.assistant.dualinterface.ZaraInterfaceStateManager.syncInterfaces(this)
+        } catch (t: Throwable) {
+            Log.w("JarvisService", "syncInterfaces failed in onCreate: ${t.message}")
+        }
+        try {
+            com.jarvis.assistant.telecom.CallAssistantManager.getInstance(this).startListening()
+        } catch (t: Throwable) {
+            Log.w("JarvisService", "CallAssistantManager failed in onCreate: ${t.message}")
+        }
         serviceScope.launch(Dispatchers.Main.immediate) {
             var previousAvailability: List<Any>? = null
             while (isActive) {
@@ -790,18 +803,19 @@ class JarvisConversationService : Service() {
         }
     }
 
-    private fun ensureMicrophoneForegroundService() {
-        if (!com.jarvis.assistant.notification.ZaraNotificationManager.isForegroundRunning()) {
-            val additionalTypes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                com.jarvis.assistant.vision.ScreenCaptureManager.getInstance().isSharing.value) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            } else 0
-            com.jarvis.assistant.notification.ZaraNotificationManager.startForegroundService(
-                service = this,
-                isStandby = _isStandby.value,
-                additionalTypes = additionalTypes
-            )
+    private fun ensureMicrophoneForegroundService(): Boolean {
+        if (com.jarvis.assistant.notification.ZaraNotificationManager.isForegroundRunning()) {
+            return true
         }
+        val additionalTypes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            com.jarvis.assistant.vision.ScreenCaptureManager.getInstance().isSharing.value) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        } else 0
+        return com.jarvis.assistant.notification.ZaraNotificationManager.startForegroundService(
+            service = this,
+            isStandby = _isStandby.value,
+            additionalTypes = additionalTypes
+        )
     }
 
     fun elevateToMediaProjection(): Boolean {
@@ -850,7 +864,16 @@ class JarvisConversationService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        ensureMicrophoneForegroundService()
+        val promoted = ensureMicrophoneForegroundService()
+        if (!promoted) {
+            Log.w("JarvisService", "Foreground promotion blocked for action=${intent?.action}; stopping cleanly without crash.")
+            if (intent?.action == ACTION_STOP_ALL) {
+                fullStop()
+            } else {
+                stopSelf(startId)
+            }
+            return START_NOT_STICKY
+        }
         acquireWakeLock()
 
         when (intent?.action) {
@@ -3769,75 +3792,97 @@ class JarvisConversationService : Service() {
         }
     }
 
+    private val wakeListenLock = Any()
+    private var wakeModelObserverJob: Job? = null
+
     private fun exitStandbyListening() {
         _isStandby.value = false
+        wakeModelObserverJob?.cancel()
+        wakeModelObserverJob = null
         com.jarvis.assistant.audio.WakeWordManager.updateServiceWakeActive(false)
         com.jarvis.assistant.audio.WakeWordManager.logEvent("AUDIO_ENGINE_STOPPED", "Vosk standby listening stopped")
-        try {
-            voskSpeechService?.stop()
-            voskSpeechService?.shutdown()
-        } catch (e: Exception) {
-            Log.e("JarvisService", "Error stopping Vosk SpeechService: ${e.message}")
+        synchronized(wakeListenLock) {
+            try {
+                voskSpeechService?.stop()
+                voskSpeechService?.shutdown()
+            } catch (e: Exception) {
+                Log.e("JarvisService", "Error stopping Vosk SpeechService: ${e.message}")
+            }
+            voskSpeechService = null
         }
-        voskSpeechService = null
     }
 
     private fun startWakeListening() {
-        if (!_isStandby.value) return
-        if (voskSpeechService != null) return
+        synchronized(wakeListenLock) {
+            if (!_isStandby.value) return
+            if (voskSpeechService != null) return
+            if (!PermissionHelper.hasRecordAudioPermission(this)) {
+                Log.w("JarvisService", "Skipping wake listening: RECORD_AUDIO not granted")
+                return
+            }
 
-        val model = VoskModelManager.model
-        if (model == null) {
-            Log.i("JarvisService", "Vosk model still loading; triggering init and will start once ready")
-            VoskModelManager.init(applicationContext, serviceScope)
-            serviceScope.launch {
-                VoskModelManager.isModelReady.collect { ready ->
-                    if (ready && _isStandby.value && voskSpeechService == null) {
-                        startWakeListening()
+            val model = VoskModelManager.model
+            if (model == null) {
+                Log.i("JarvisService", "Vosk model still loading; triggering init and will start once ready")
+                VoskModelManager.init(applicationContext, serviceScope)
+                if (wakeModelObserverJob?.isActive != true) {
+                    wakeModelObserverJob = serviceScope.launch(Dispatchers.Main) {
+                        try {
+                            VoskModelManager.isModelReady.first { it }
+                            if (_isStandby.value && voskSpeechService == null) {
+                                startWakeListening()
+                            }
+                        } catch (_: CancellationException) {
+                        } catch (t: Throwable) {
+                            Log.w("JarvisService", "Error waiting for Vosk model: ${t.message}")
+                        }
                     }
                 }
+                return
             }
-            return
-        }
 
-        try {
-            standbyActivatedTime = System.currentTimeMillis()
-            // Phrase grammar: allow single-word "zara", multi-syllable wake phrases, common command verbs,
-            // app names, Google Maps, Indian/Tamil/Tanglish controls, and [unk]
-            val vocabulary = listOf(
-                "zara", "hey zara", "hi zara", "hello zara", "ok zara", "okay zara", "wake up zara", "listen zara",
-                "sara", "hey sara", "hi sara", "hello sara", "ok sara", "okay sara", "wake up sara",
-                "xara", "hey xara", "zahra", "hey zahra",
-                "open", "launch", "start", "turn", "on", "off", "switch", "toggle", "navigate", "take", "me", "to",
-                "find", "search", "call", "dial", "what", "time", "is", "it", "date", "battery", "level",
-                "set", "alarm", "timer", "reminder", "note", "stop", "pause", "resume", "play",
-                "flashlight", "torch", "volume", "up", "down", "mute", "unmute", "increase", "decrease", "brightness",
-                "whatsapp", "youtube", "instagram", "chrome", "chatgpt", "camera", "maps", "google", "settings",
-                "gallery", "photos", "spotify", "music", "telegram", "calculator", "phone", "contacts", "messages",
-                "files", "gmail", "store", "clock", "calendar", "browser",
-                "chennai", "home", "work", "office", "petrol", "bunk", "hospital", "hotel", "restaurant", "route", "directions",
-                "pannu", "thora", "thira", "podu", "vazhi", "kaatu", "kaattu", "thedu", "irukku", "enna", "mani", "solle", "sollu", "ah",
-                "[unk]"
-            )
-            val grammar = org.json.JSONArray(vocabulary).toString()
-            val rec = Recognizer(model, 16000.0f, grammar)
-            rec.setWords(true)
-            val spkModel = VoskModelManager.speakerModel
-            if (spkModel != null) {
-                rec.setSpeakerModel(spkModel)
-                Log.i("JarvisService", "Attached SpeakerModel to Vosk wake recognizer for owner voice gating")
-            }
-            val service = SpeechService(rec, 16000.0f)
-            service.startListening(voskListener)
-            voskSpeechService = service
-            Log.i("JarvisService", "Vosk wake-word listening active (strict multi-syllable phrase grammar)")
-        } catch (e: Exception) {
-            Log.e("JarvisService", "Failed to start Vosk SpeechService: ${e.message}", e)
             try {
-                voskSpeechService?.stop()
-            } catch (_: Exception) {}
-            voskSpeechService = null
-            serviceScope.launch { _events.emit("Mic error: ${e.message}") }
+                standbyActivatedTime = System.currentTimeMillis()
+                // Phrase grammar: allow single-word "zara", multi-syllable wake phrases, common command verbs,
+                // app names, Google Maps, Indian/Tamil/Tanglish controls, and [unk]
+                val vocabulary = listOf(
+                    "zara", "hey zara", "hi zara", "hello zara", "ok zara", "okay zara", "wake up zara", "listen zara",
+                    "sara", "hey sara", "hi sara", "hello sara", "ok sara", "okay sara", "wake up sara",
+                    "xara", "hey xara", "zahra", "hey zahra",
+                    "open", "launch", "start", "turn", "on", "off", "switch", "toggle", "navigate", "take", "me", "to",
+                    "find", "search", "call", "dial", "what", "time", "is", "it", "date", "battery", "level",
+                    "set", "alarm", "timer", "reminder", "note", "stop", "pause", "resume", "play",
+                    "flashlight", "torch", "volume", "up", "down", "mute", "unmute", "increase", "decrease", "brightness",
+                    "whatsapp", "youtube", "instagram", "chrome", "chatgpt", "camera", "maps", "google", "settings",
+                    "gallery", "photos", "spotify", "music", "telegram", "calculator", "phone", "contacts", "messages",
+                    "files", "gmail", "store", "clock", "calendar", "browser",
+                    "chennai", "home", "work", "office", "petrol", "bunk", "hospital", "hotel", "restaurant", "route", "directions",
+                    "pannu", "thora", "thira", "podu", "vazhi", "kaatu", "kaattu", "thedu", "irukku", "enna", "mani", "solle", "sollu", "ah",
+                    "[unk]"
+                )
+                val grammar = org.json.JSONArray(vocabulary).toString()
+                val rec = Recognizer(model, 16000.0f, grammar)
+                rec.setWords(true)
+                val spkModel = VoskModelManager.speakerModel
+                if (spkModel != null) {
+                    rec.setSpeakerModel(spkModel)
+                    Log.i("JarvisService", "Attached SpeakerModel to Vosk wake recognizer for owner voice gating")
+                }
+                val service = SpeechService(rec, 16000.0f)
+                service.startListening(voskListener)
+                voskSpeechService = service
+                Log.i("JarvisService", "Vosk wake-word listening active (strict multi-syllable phrase grammar)")
+            } catch (t: Throwable) {
+                Log.e("JarvisService", "Failed to start Vosk SpeechService: ${t.message}", t)
+                try {
+                    voskSpeechService?.stop()
+                } catch (_: Exception) {}
+                voskSpeechService = null
+                com.jarvis.assistant.audio.diagnostics.VoicePipelineDiagnostics.recordError(
+                    "Wake listener unavailable: ${t.message}",
+                    "WAKE_LISTENER_ERROR"
+                )
+            }
         }
     }
 
@@ -4267,26 +4312,6 @@ class JarvisConversationService : Service() {
         releaseWakeLock()
         serviceScope.cancel()
         if (activeInstance === this) activeInstance = null
-
-        // Persistent Wake Word: If user has Always Ready enabled, re-arm service via AlarmManager
-        if (preferences.isWakeWordEnabled) {
-            try {
-                val restartIntent = Intent(applicationContext, JarvisConversationService::class.java).apply {
-                    action = ACTION_ENTER_STANDBY
-                }
-                val restartPendingIntent = PendingIntent.getService(
-                    applicationContext,
-                    8888,
-                    restartIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val alarmManager = getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager
-                alarmManager?.set(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1000L, restartPendingIntent)
-                com.jarvis.assistant.audio.WakeWordManager.logEvent("WAKEWORD_RECOVERED", "Scheduled restart for persistent wake-word standby")
-            } catch (e: Exception) {
-                Log.e("JarvisService", "Failed to schedule wake-word restart: ${e.message}")
-            }
-        }
         super.onDestroy()
     }
 
@@ -4343,12 +4368,15 @@ class JarvisConversationService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        Log.i("JarvisService", "onTaskRemoved: App removed from recents. Keeping service alive in foreground.")
-        acquireWakeLock()
-        ensureMicrophoneForegroundService()
-        updateNotification()
-        if (!_isSessionOn.value && !_isStandby.value) {
-            enterStandby(announce = false)
+        Log.i("JarvisService", "onTaskRemoved: App removed from recents.")
+        try {
+            if (_isSessionOn.value || _isStandby.value) {
+                acquireWakeLock()
+                ensureMicrophoneForegroundService()
+                updateNotification()
+            }
+        } catch (t: Throwable) {
+            Log.w("JarvisService", "onTaskRemoved handling skipped safely: ${t.message}")
         }
     }
 

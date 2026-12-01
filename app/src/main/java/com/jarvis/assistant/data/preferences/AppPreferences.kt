@@ -113,6 +113,8 @@ class AppPreferences(context: Context) {
         private const val KEY_BUDDY_BATTERY_SAVER = "key_buddy_battery_saver"
         private const val KEY_BUDDY_HIDDEN_BY_USER = "key_buddy_hidden_by_user"
         private const val KEY_ISLAND_SHOW_TASK_PROGRESS = "key_island_show_task_progress"
+        private const val KEY_LAST_CRASH_TRACE = "key_last_crash_trace"
+        private const val KEY_LAST_CRASH_TIME = "key_last_crash_time"
     }
 
     var whatsappPin: String
@@ -544,14 +546,62 @@ class AppPreferences(context: Context) {
         return favoriteSong
     }
 
+    private data class RawChatTurn(
+        val id: String? = null,
+        val userTranscript: String? = null,
+        val jarvisResponse: String? = null,
+        val timestamp: Long? = null
+    )
+
     fun loadChatHistory(): List<ChatTurn> {
         val json = prefs.getString(KEY_CHAT_HISTORY, null) ?: return emptyList()
         return try {
-            val type = object : TypeToken<List<ChatTurn>>() {}.type
-            gson.fromJson(json, type) ?: emptyList()
+            val type = object : TypeToken<List<RawChatTurn>>() {}.type
+            val rawList: List<RawChatTurn>? = gson.fromJson(json, type)
+            rawList?.mapNotNull { raw ->
+                val userText = raw.userTranscript?.trim().orEmpty()
+                val replyText = raw.jarvisResponse?.trim().orEmpty()
+                if (userText.isEmpty() && replyText.isEmpty()) return@mapNotNull null
+                ChatTurn(
+                    id = raw.id?.takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString(),
+                    userTranscript = userText,
+                    jarvisResponse = replyText,
+                    timestamp = raw.timestamp ?: System.currentTimeMillis()
+                )
+            } ?: emptyList()
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    var lastCrashTrace: String
+        get() = prefs.getString(KEY_LAST_CRASH_TRACE, "") ?: ""
+        set(value) {
+            prefs.edit().putString(KEY_LAST_CRASH_TRACE, value).commit()
+        }
+
+    var lastCrashTime: Long
+        get() = prefs.getLong(KEY_LAST_CRASH_TIME, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_LAST_CRASH_TIME, value).commit()
+        }
+
+    fun recordCrashTrace(trace: String) {
+        try {
+            prefs.edit()
+                .putString(KEY_LAST_CRASH_TRACE, trace.take(4000))
+                .putLong(KEY_LAST_CRASH_TIME, System.currentTimeMillis())
+                .commit()
+        } catch (_: Throwable) {}
+    }
+
+    fun clearCrashTrace() {
+        try {
+            prefs.edit()
+                .remove(KEY_LAST_CRASH_TRACE)
+                .remove(KEY_LAST_CRASH_TIME)
+                .apply()
+        } catch (_: Throwable) {}
     }
 
     fun saveChatHistory(history: List<ChatTurn>) {

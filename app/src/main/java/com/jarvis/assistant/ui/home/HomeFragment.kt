@@ -142,6 +142,7 @@ class HomeFragment : Fragment() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    if (!isAdded || _binding == null) return
                     isPageLoaded = true
 
                     // Sync Theme
@@ -157,6 +158,15 @@ class HomeFragment : Fragment() {
                         ConversationState.IDLE -> "idle"
                     }
                     setOrbState(state)
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: android.webkit.RenderProcessGoneDetail?
+                ): Boolean {
+                    android.util.Log.w("HomeFragment", "orbWebView render process gone (didCrash=${detail?.didCrash()})")
+                    isPageLoaded = false
+                    return true
                 }
             }
 
@@ -183,38 +193,47 @@ class HomeFragment : Fragment() {
 
     fun setOrbState(state: String) {
         pendingOrbState = state
-        if (!isPageLoaded) return
+        if (!isPageLoaded || _binding == null) return
         activity?.runOnUiThread {
-            binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setState('$state');", null)
+            if (!isAdded || _binding == null) return@runOnUiThread
+            try {
+                binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setState('$state');", null)
+            } catch (_: Throwable) {}
         }
     }
 
     fun setOrbTheme(themeKey: String, customHex: String?) {
         pendingThemeKey = themeKey
         pendingCustomHex = customHex
-        if (!isPageLoaded) return
+        if (!isPageLoaded || _binding == null) return
         activity?.runOnUiThread {
-            if (themeKey == "custom" && !customHex.isNullOrBlank()) {
-                binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setBackground('$customHex');", null)
-            } else {
-                val mapped = when (themeKey) {
-                    "dark" -> "dark"
-                    "red" -> "red"
-                    "sunset" -> "sunset"
-                    else -> "light"
+            if (!isAdded || _binding == null) return@runOnUiThread
+            try {
+                if (themeKey == "custom" && !customHex.isNullOrBlank()) {
+                    binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setBackground('$customHex');", null)
+                } else {
+                    val mapped = when (themeKey) {
+                        "dark" -> "dark"
+                        "red" -> "red"
+                        "sunset" -> "sunset"
+                        else -> "light"
+                    }
+                    binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setTheme('$mapped');", null)
                 }
-                binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setTheme('$mapped');", null)
-            }
+            } catch (_: Throwable) {}
         }
     }
 
     private fun pushExternalAudio(amp: Float, bass: Float, high: Float) {
-        if (!isPageLoaded) return
+        if (!isPageLoaded || _binding == null) return
         val now = System.currentTimeMillis()
         if (now - lastAudioPushTime < 33L) return // ~30 calls per second throttle
         lastAudioPushTime = now
         activity?.runOnUiThread {
-            binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setExternalAudio($amp, $bass, $high);", null)
+            if (!isAdded || _binding == null) return@runOnUiThread
+            try {
+                binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setExternalAudio($amp, $bass, $high);", null)
+            } catch (_: Throwable) {}
         }
     }
 

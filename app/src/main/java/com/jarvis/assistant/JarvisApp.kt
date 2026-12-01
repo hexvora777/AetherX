@@ -70,6 +70,16 @@ class JarvisApp : Application() {
         instance = this
         preferences = AppPreferences(this)
 
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val trace = "Thread=${thread.name}\n${android.util.Log.getStackTraceString(throwable)}"
+                preferences.recordCrashTrace(trace)
+                android.util.Log.e("ZaraCrash", "Uncaught exception recorded: ${throwable.message}", throwable)
+            } catch (_: Throwable) {}
+            previousHandler?.uncaughtException(thread, throwable)
+        }
+
         // Memory System
         memoryDatabase = MemoryDatabase.getInstance(this)
         memoryRepository = MemoryRepository(memoryDatabase.memoryDao())
@@ -99,7 +109,11 @@ class JarvisApp : Application() {
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var startedActivities = 0
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {
-                com.jarvis.assistant.util.ThemeManager.applyTheme(activity)
+                try {
+                    com.jarvis.assistant.util.ThemeManager.applyTheme(activity)
+                } catch (t: Throwable) {
+                    android.util.Log.w("JarvisApp", "Theme apply error: ${t.message}")
+                }
             }
             override fun onActivityStarted(activity: android.app.Activity) {
                 startedActivities++
@@ -107,7 +121,6 @@ class JarvisApp : Application() {
             }
             override fun onActivityResumed(activity: android.app.Activity) {
                 currentResumedActivity = activity
-                com.jarvis.assistant.util.ThemeManager.applyTheme(activity)
             }
             override fun onActivityPaused(activity: android.app.Activity) {
                 if (currentResumedActivity === activity) {

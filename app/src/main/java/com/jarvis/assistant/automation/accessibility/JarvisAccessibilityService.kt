@@ -219,16 +219,23 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     private fun ensureJarvisServiceActive() {
         try {
-            if (!com.jarvis.assistant.background.JarvisConversationService.isSessionOn.value &&
-                !com.jarvis.assistant.background.JarvisConversationService.isStandby.value) {
+            if (!com.jarvis.assistant.JarvisApp.isAppForeground.value) {
+                Log.d(TAG, "Accessibility connected in background; deferring microphone FGS until app foreground.")
+                return
+            }
+            if (com.jarvis.assistant.util.PermissionHelper.hasRecordAudioPermission(this) &&
+                com.jarvis.assistant.util.PermissionHelper.hasNotificationPermission(this) &&
+                !com.jarvis.assistant.background.JarvisConversationService.isSessionOn.value &&
+                !com.jarvis.assistant.background.JarvisConversationService.isStandby.value
+            ) {
                 val intent = Intent(this, com.jarvis.assistant.background.JarvisConversationService::class.java).apply {
                     action = com.jarvis.assistant.background.JarvisConversationService.ACTION_ENTER_STANDBY
                 }
                 androidx.core.content.ContextCompat.startForegroundService(this, intent)
                 Log.i(TAG, "JarvisAccessibilityService ensured JarvisConversationService is running in standby")
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start JarvisConversationService from accessibility service: ${e.message}")
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to start JarvisConversationService from accessibility service: ${t.message}")
         }
     }
 

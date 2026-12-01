@@ -20,8 +20,9 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 data class WeatherData(
     val temperature: String,
@@ -94,7 +95,9 @@ object LocationWeatherHelper {
 
         // 2. Request a quick single location update with 4-second timeout
         val freshLocation = withTimeoutOrNull(4000L) {
-            suspendCoroutine<Location?> { cont ->
+            suspendCancellableCoroutine<Location?> { cont ->
+                val resumed = AtomicBoolean(false)
+                var registeredListener: LocationListenerCompat? = null
                 try {
                     val request = LocationRequestCompat.Builder(1000L)
                         .setQuality(LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
@@ -106,8 +109,16 @@ object LocationWeatherHelper {
                             try {
                                 LocationManagerCompat.removeUpdates(locationManager, this)
                             } catch (_: Exception) {}
-                            cont.resume(loc)
+                            if (resumed.compareAndSet(false, true) && cont.isActive) {
+                                cont.resume(loc)
+                            }
                         }
+                    }
+                    registeredListener = listener
+                    cont.invokeOnCancellation {
+                        try {
+                            LocationManagerCompat.removeUpdates(locationManager, listener)
+                        } catch (_: Exception) {}
                     }
 
                     val provider = if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
@@ -120,11 +131,16 @@ object LocationWeatherHelper {
 
                     if (provider != null) {
                         LocationManagerCompat.requestLocationUpdates(locationManager, provider, request, listener, Looper.getMainLooper())
-                    } else {
+                    } else if (resumed.compareAndSet(false, true) && cont.isActive) {
                         cont.resume(null)
                     }
                 } catch (e: Exception) {
-                    cont.resume(null)
+                    registeredListener?.let {
+                        try { LocationManagerCompat.removeUpdates(locationManager, it) } catch (_: Exception) {}
+                    }
+                    if (resumed.compareAndSet(false, true) && cont.isActive) {
+                        cont.resume(null)
+                    }
                 }
             }
         }

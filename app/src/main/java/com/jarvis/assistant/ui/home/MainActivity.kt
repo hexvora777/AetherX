@@ -201,6 +201,21 @@ class MainActivity : AppCompatActivity() {
         selectTab(currentTab)
         observeViewModel()
         handleAssistIntent(intent)
+        if (prefs.lastCrashTrace.isNotBlank()) {
+            val firstLine = prefs.lastCrashTrace.lineSequence().drop(1).firstOrNull()?.take(120) ?: "Unexpected crash captured"
+            com.jarvis.assistant.audio.diagnostics.VoicePipelineDiagnostics.recordError(
+                "Previous crash: $firstLine",
+                "LAST_CRASH"
+            )
+            binding.root.post {
+                Snackbar.make(binding.rootMainLayout, "Last crash saved in Voice Diagnostics", Snackbar.LENGTH_LONG)
+                    .setAnchorView(binding.bottomDock)
+                    .setAction("VIEW") {
+                        startActivity(Intent(this, com.jarvis.assistant.ui.diagnostics.VoiceDiagnosticsActivity::class.java))
+                    }
+                    .show()
+            }
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (currentTab != TAB_HOME) {
@@ -249,17 +264,28 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         viewModel.refreshSettings()
         val prefs = com.jarvis.assistant.JarvisApp.instance.preferences
-        // Synchronize Dual Interfaces (Living Buddy & Vivo Origin Island)
-        com.jarvis.assistant.dualinterface.ZaraInterfaceStateManager.syncInterfaces(this)
+        // Synchronize Dual Interfaces (Vivo Origin Island)
+        try {
+            com.jarvis.assistant.dualinterface.ZaraInterfaceStateManager.syncInterfaces(this)
+        } catch (t: Throwable) {
+            android.util.Log.w("MainActivity", "Interface sync skipped safely: ${t.message}")
+        }
         // Ensure background wake-word listening service is active in standby ONLY if no voice session is active
-        if (PermissionHelper.hasRecordAudioPermission(this) && PermissionHelper.hasNotificationPermission(this)) {
+        if (prefs.isWakeWordEnabled &&
+            PermissionHelper.hasRecordAudioPermission(this) &&
+            PermissionHelper.hasNotificationPermission(this)
+        ) {
             val isLive = JarvisConversationService.isSessionOn.value
             val isStandby = JarvisConversationService.isStandby.value
             if (!isLive && !isStandby) {
-                val serviceIntent = Intent(this, JarvisConversationService::class.java).apply {
-                    action = JarvisConversationService.ACTION_ENTER_STANDBY
+                try {
+                    val serviceIntent = Intent(this, JarvisConversationService::class.java).apply {
+                        action = JarvisConversationService.ACTION_ENTER_STANDBY
+                    }
+                    androidx.core.content.ContextCompat.startForegroundService(this, serviceIntent)
+                } catch (t: Throwable) {
+                    android.util.Log.w("MainActivity", "Deferred standby service start: ${t.message}")
                 }
-                androidx.core.content.ContextCompat.startForegroundService(this, serviceIntent)
             }
         }
         if (appliedThemeKey != prefs.appTheme || appliedCustomHex != prefs.customThemeColor) {

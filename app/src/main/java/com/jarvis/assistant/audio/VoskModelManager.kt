@@ -62,12 +62,16 @@ object VoskModelManager {
                 // 1. Unpack & load speech recognition model
                 val targetDir = File(context.filesDir, "vosk-model")
                 val markerFile = File(targetDir, "am/final.mdl")
+                val unpackDoneMarker = File(targetDir, ".unpack_complete_v1")
 
-                if (!markerFile.exists() || markerFile.length() == 0L) {
+                if (!unpackDoneMarker.exists() || !markerFile.exists() || markerFile.length() == 0L) {
                     Log.i(TAG, "Unpacking Vosk model to internal storage: ${targetDir.absolutePath}")
                     targetDir.deleteRecursively()
                     targetDir.mkdirs()
                     copyAssetFolder(context.assets, "model-en-us", targetDir)
+                    if (markerFile.exists() && markerFile.length() > 0L) {
+                        unpackDoneMarker.writeText("ok")
+                    }
                     Log.i(TAG, "Vosk model unpacked successfully.")
                 } else {
                     Log.i(TAG, "Vosk model already unpacked at: ${targetDir.absolutePath}")
@@ -82,12 +86,16 @@ object VoskModelManager {
                 try {
                     val spkTargetDir = File(context.filesDir, "vosk-spk-model")
                     val spkMarkerFile = File(spkTargetDir, "final.ext.raw")
+                    val spkDoneMarker = File(spkTargetDir, ".unpack_complete_v1")
 
-                    if (!spkMarkerFile.exists() || spkMarkerFile.length() == 0L) {
+                    if (!spkDoneMarker.exists() || !spkMarkerFile.exists() || spkMarkerFile.length() == 0L) {
                         Log.i(TAG, "Unpacking Vosk Speaker model to: ${spkTargetDir.absolutePath}")
                         spkTargetDir.deleteRecursively()
                         spkTargetDir.mkdirs()
                         copyAssetFolder(context.assets, "model-spk", spkTargetDir)
+                        if (spkMarkerFile.exists() && spkMarkerFile.length() > 0L) {
+                            spkDoneMarker.writeText("ok")
+                        }
                         Log.i(TAG, "Vosk Speaker model unpacked successfully.")
                     } else {
                         Log.i(TAG, "Vosk Speaker model already unpacked at: ${spkTargetDir.absolutePath}")

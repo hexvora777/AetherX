@@ -155,7 +155,7 @@ object ZaraNotificationManager {
         }
 
         builder.apply {
-            setSmallIcon(R.drawable.ic_zara_logo)
+            setSmallIcon(R.drawable.ic_mic_jarvis)
             setColor(if (isError) 0xFFEF4444.toInt() else 0xFF00E5FF.toInt())
             setContentTitle(titleText)
             setContentText(contentText)
@@ -265,41 +265,69 @@ object ZaraNotificationManager {
 
     /**
      * Starts the Foreground Service notification ONCE.
+     * Returns true if foreground promotion succeeded, false if blocked by OS/permissions.
      */
     fun startForegroundService(
         service: Service,
         isStandby: Boolean = false,
         additionalTypes: Int = 0
-    ) {
-        val notification = buildNotification(
-            context = service,
-            state = if (isStandby) ConversationState.IDLE else ConversationState.LISTENING,
-            isStandby = isStandby
-        )
+    ): Boolean {
+        val notification = try {
+            buildNotification(
+                context = service,
+                state = if (isStandby) ConversationState.IDLE else ConversationState.LISTENING,
+                isStandby = isStandby
+            )
+        } catch (t: Throwable) {
+            Log.e(TAG, "buildNotification failed during startForegroundService: ${t.message}", t)
+            return false
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val baseTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            val combinedTypes = baseTypes or additionalTypes
-            try {
-                service.startForeground(NOTIFICATION_ID, notification, combinedTypes)
-                isForegroundActive = true
-                Log.i(TAG, "startForeground initialized with types=$combinedTypes")
-                return
-            } catch (e: Exception) {
-                Log.w(TAG, "startForeground with combined types failed: ${e.message}, falling back")
+            val hasMic = com.jarvis.assistant.util.PermissionHelper.hasRecordAudioPermission(service)
+            val candidates = mutableListOf<Int>()
+            if (hasMic) {
+                val baseTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                candidates.add(baseTypes or additionalTypes)
+                candidates.add(ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                candidates.add(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else {
+                if (additionalTypes != 0) {
+                    candidates.add(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or additionalTypes)
+                }
+                candidates.add(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            }
+
+            for (types in candidates.distinct()) {
                 try {
-                    service.startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    service.startForeground(NOTIFICATION_ID, notification, types)
                     isForegroundActive = true
-                    return
-                } catch (e2: Exception) {
-                    Log.w(TAG, "startForeground with mic type failed: ${e2.message}")
+                    Log.i(TAG, "startForeground initialized with types=$types")
+                    return true
+                } catch (t: Throwable) {
+                    Log.w(TAG, "startForeground(types=$types) failed: ${t.message}")
                 }
             }
+
+            // API 34+ requires an explicit foregroundServiceType; untyped startForeground always throws MissingForegroundServiceTypeException
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                isForegroundActive = false
+                Log.e(TAG, "All typed startForeground attempts failed on API ${Build.VERSION.SDK_INT}; skipping untyped fallback")
+                return false
+            }
         }
-        service.startForeground(NOTIFICATION_ID, notification)
-        isForegroundActive = true
-        Log.i(TAG, "startForeground initialized (legacy/fallback)")
+
+        return try {
+            service.startForeground(NOTIFICATION_ID, notification)
+            isForegroundActive = true
+            Log.i(TAG, "startForeground initialized (legacy/fallback)")
+            true
+        } catch (t: Throwable) {
+            isForegroundActive = false
+            Log.e(TAG, "Legacy startForeground failed: ${t.message}", t)
+            false
+        }
     }
 
     /**
@@ -317,21 +345,25 @@ object ZaraNotificationManager {
         isPlaying: Boolean = false,
         isError: Boolean = false
     ) {
-        val notification = buildNotification(
-            context = context,
-            state = state,
-            detail = detail,
-            isStandby = isStandby,
-            isMedia = isMedia,
-            mediaTitle = mediaTitle,
-            mediaArtist = mediaArtist,
-            isPlaying = isPlaying,
-            isError = isError
-        )
+        try {
+            val notification = buildNotification(
+                context = context,
+                state = state,
+                detail = detail,
+                isStandby = isStandby,
+                isMedia = isMedia,
+                mediaTitle = mediaTitle,
+                mediaArtist = mediaArtist,
+                isPlaying = isPlaying,
+                isError = isError
+            )
 
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        nm?.notify(NOTIFICATION_ID, notification)
-        Log.d(TAG, "Notification updated silently (notify ID $NOTIFICATION_ID, state=$state, isStandby=$isStandby)")
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            nm?.notify(NOTIFICATION_ID, notification)
+            Log.d(TAG, "Notification updated silently (notify ID $NOTIFICATION_ID, state=$state, isStandby=$isStandby)")
+        } catch (t: Throwable) {
+            Log.w(TAG, "Notification update skipped safely: ${t.message}")
+        }
     }
 
     /**

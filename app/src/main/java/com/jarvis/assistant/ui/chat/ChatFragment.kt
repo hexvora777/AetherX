@@ -117,7 +117,7 @@ class ChatFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.chatTurns.collect { turns ->
                     chatAdapter.submitList(turns) {
-                        if (turns.isNotEmpty()) {
+                        if (_binding != null && isAdded && turns.isNotEmpty()) {
                             binding.rvChatMessages.smoothScrollToPosition(turns.size - 1)
                         }
                     }

@@ -50,6 +50,7 @@ class VoiceDiagnosticsActivity : AppCompatActivity() {
 
         binding.btnClearLogs.setOnClickListener {
             VoicePipelineDiagnostics.clearLogs()
+            com.jarvis.assistant.JarvisApp.instance.preferences.clearCrashTrace()
         }
 
         binding.btnTestRetry.setOnClickListener {
@@ -170,10 +171,20 @@ class VoiceDiagnosticsActivity : AppCompatActivity() {
         // Observe Structured Logs
         lifecycleScope.launch {
             VoicePipelineDiagnostics.diagnosticLogs.collectLatest { logs ->
-                if (logs.isEmpty()) {
-                    binding.tvLogs.text = "Waiting for voice pipeline events..."
+                val crashTrace = com.jarvis.assistant.JarvisApp.instance.preferences.lastCrashTrace
+                val crashSection = if (crashTrace.isNotBlank()) {
+                    "=== LAST CRASH TRACE ===\n$crashTrace\n\n=== PIPELINE LOGS ===\n"
                 } else {
-                    val sb = StringBuilder()
+                    ""
+                }
+                if (logs.isEmpty()) {
+                    binding.tvLogs.text = if (crashSection.isNotBlank()) {
+                        crashSection + "Waiting for voice pipeline events..."
+                    } else {
+                        "Waiting for voice pipeline events..."
+                    }
+                } else {
+                    val sb = StringBuilder(crashSection)
                     for (entry in logs.take(20)) {
                         sb.append("[${entry.formattedTime}] [${entry.requestId}] [${entry.stage}]\n${entry.message}\n\n")
                     }

@@ -89,13 +89,11 @@ object WakeWordManager {
 
     fun stopWakeWordService(context: Context) {
         try {
-            val intent = Intent(context, JarvisConversationService::class.java).apply {
-                action = JarvisConversationService.ACTION_STOP_ALL
-            }
-            ContextCompat.startForegroundService(context, intent)
-            logEvent("SERVICE_STOPPED", "Dispatched ACTION_STOP_ALL to JarvisConversationService")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to stop wake word service: ${e.message}", e)
+            val intent = Intent(context, JarvisConversationService::class.java)
+            context.stopService(intent)
+            logEvent("SERVICE_STOPPED", "Stopped JarvisConversationService cleanly")
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to stop wake word service: ${t.message}", t)
         }
     }
 
