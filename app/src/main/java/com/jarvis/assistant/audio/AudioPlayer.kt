@@ -144,9 +144,19 @@ class AudioPlayer(
     }
 
     fun enqueueAudio(pcmData: ByteArray) {
-        if (pcmData.size >= 16) {
-            val validLen = pcmData.size and 1.inv()
-            val aligned = if (validLen == pcmData.size) pcmData else pcmData.copyOf(validLen)
+        val rawPcm = if (pcmData.size > 44 &&
+            pcmData[0] == 'R'.code.toByte() &&
+            pcmData[1] == 'I'.code.toByte() &&
+            pcmData[2] == 'F'.code.toByte() &&
+            pcmData[3] == 'F'.code.toByte()
+        ) {
+            pcmData.copyOfRange(44, pcmData.size)
+        } else {
+            pcmData
+        }
+        if (rawPcm.size >= 16) {
+            val validLen = rawPcm.size and 1.inv()
+            val aligned = if (validLen == rawPcm.size) rawPcm else rawPcm.copyOf(validLen)
             audioQueue.offer(aligned)
         }
     }

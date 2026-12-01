@@ -49,17 +49,38 @@ class AudioRecorder(
         val bufferSize = maxOf(minBufferSize * 4, 32000)
 
         return try {
-            val record = AudioRecord(
+            var record: AudioRecord? = null
+            val sources = intArrayOf(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                SAMPLE_RATE,
-                CHANNEL_CONFIG,
-                AUDIO_FORMAT,
-                bufferSize
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.MIC
             )
+            for (attempt in 0 until 3) {
+                val src = sources[attempt.coerceAtMost(sources.lastIndex)]
+                val candidate = try {
+                    AudioRecord(
+                        src,
+                        SAMPLE_RATE,
+                        CHANNEL_CONFIG,
+                        AUDIO_FORMAT,
+                        bufferSize
+                    )
+                } catch (e: Exception) {
+                    Log.w(TAG, "AudioRecord creation threw for source=$src: ${e.message}")
+                    null
+                }
+                if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                    record = candidate
+                    Log.i(TAG, "AudioRecord initialized cleanly on attempt=${attempt + 1}, source=$src")
+                    break
+                } else {
+                    try { candidate?.release() } catch (_: Exception) {}
+                    try { Thread.sleep(120L) } catch (_: InterruptedException) {}
+                }
+            }
 
-            if (record.state != AudioRecord.STATE_INITIALIZED) {
-                Log.e(TAG, "AudioRecord initialization failed")
-                record.release()
+            if (record == null) {
+                Log.e(TAG, "AudioRecord initialization failed across all audio sources")
                 return false
             }
 

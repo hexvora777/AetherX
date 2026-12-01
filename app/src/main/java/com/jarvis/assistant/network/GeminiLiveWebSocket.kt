@@ -45,6 +45,7 @@ class GeminiLiveWebSocket(
 
     private var activeModel: String = when {
         model.contains("3.8") -> GeminiConstants.MODEL_3_8_LIVE
+        model.contains("3.1-flash-live") -> GeminiConstants.MODEL_3_1_FLASH
         model.isNotBlank() && !model.contains("2.5") && !model.contains("3.1") -> model
         else -> GeminiConstants.DEFAULT_MODEL
     }
@@ -139,14 +140,14 @@ class GeminiLiveWebSocket(
                                            reason.contains("model", ignoreCase = true)
                         if (isModelError) {
                             if (activeModel == GeminiConstants.MODEL_3_8_LIVE) {
-                                Log.w(TAG, "Model $activeModel rejected by Gemini ($reason). Auto-falling back to models/gemini-2.0-flash")
-                                activeModel = "models/gemini-2.0-flash"
+                                Log.w(TAG, "Model $activeModel rejected by Gemini ($reason). Auto-falling back to ${GeminiConstants.MODEL_3_1_FLASH}")
+                                activeModel = GeminiConstants.MODEL_3_1_FLASH
                                 listener.onConnectionStateChanged("RECONNECTING...")
                                 scheduleReconnect()
                                 return
-                            } else if (activeModel != "models/gemini-2.0-flash-exp") {
-                                Log.w(TAG, "Model $activeModel rejected ($reason). Auto-falling back to models/gemini-2.0-flash-exp")
-                                activeModel = "models/gemini-2.0-flash-exp"
+                            } else if (activeModel != "models/gemini-2.5-flash-native-audio-preview-12-2025") {
+                                Log.w(TAG, "Model $activeModel rejected ($reason). Auto-falling back to models/gemini-2.5-flash-native-audio-preview-12-2025")
+                                activeModel = "models/gemini-2.5-flash-native-audio-preview-12-2025"
                                 listener.onConnectionStateChanged("RECONNECTING...")
                                 scheduleReconnect()
                                 return
@@ -1423,7 +1424,13 @@ class GeminiLiveWebSocket(
      */
     fun sendAudioStreamEnd() {
         if (!isConnected.get() || !isSetupComplete.get()) return
-        Log.d(TAG, "Audio stream ended for current turn")
+        try {
+            val json = "{\"realtimeInput\":{\"audioStreamEnd\":true}}"
+            val sent = webSocket?.send(json) ?: false
+            Log.d(TAG, "Sent realtimeInput.audioStreamEnd=true (sent=$sent)")
+        } catch (e: Exception) {
+            Log.w(TAG, "sendAudioStreamEnd failed: ${e.message}")
+        }
     }
 
     /**
@@ -1510,6 +1517,7 @@ class GeminiLiveWebSocket(
         reconnectJob?.cancel()
         reconnectJob = null
         isConnected.set(false)
+        isSetupComplete.set(false)
 
         try {
             webSocket?.close(1000, "Client stopped session")

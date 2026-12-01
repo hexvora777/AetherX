@@ -195,7 +195,7 @@ object GeminiRestClient {
         apiKey: String,
         voiceName: String,
         text: String,
-        model: String = "gemini-2.0-flash"
+        model: String = "gemini-3.8-flash-tts"
     ): Result<ByteArray> = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("Gemini API key is missing"))
@@ -207,9 +207,9 @@ object GeminiRestClient {
         try {
             val cleanModel = if (model.startsWith("models/")) model.removePrefix("models/") else model
             val targetModel = when {
+                cleanModel.contains("tts") -> cleanModel
                 cleanModel.contains("2.0-flash") -> cleanModel
-                cleanModel.contains("3.8-flash-tts") -> cleanModel
-                else -> "gemini-2.0-flash"
+                else -> "gemini-3.8-flash-tts"
             }
             val liveVoice = com.jarvis.assistant.audio.ZaraVoicePreferenceManager.getGeminiLiveVoiceName(voiceName)
             val url = "$BASE_URL/$targetModel:generateContent?key=$apiKey"

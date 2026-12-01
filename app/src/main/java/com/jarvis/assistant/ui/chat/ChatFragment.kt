@@ -75,7 +75,7 @@ class ChatFragment : Fragment() {
 
         // Mode Chips
         binding.chipPersona.setOnClickListener {
-            Toast.makeText(requireContext(), "Persona: Atherx Active", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "Persona: Zara Active", Toast.LENGTH_SHORT).show()
         }
 
         binding.chipMode.setOnClickListener {
@@ -105,7 +105,7 @@ class ChatFragment : Fragment() {
         val text = binding.etMessageInput.text?.toString()?.trim() ?: ""
         if (text.isBlank()) return
 
-        if (!JarvisConversationService.isServiceRunning()) {
+        if (!JarvisConversationService.isSessionOn.value) {
             (activity as? MainActivity)?.handleMicOrOrbClick()
         }
 

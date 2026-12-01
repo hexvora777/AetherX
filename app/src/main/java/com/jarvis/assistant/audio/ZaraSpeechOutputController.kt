@@ -58,7 +58,7 @@ class ZaraSpeechOutputController(
      * or Gemini REST neural speech synthesis if Live WebSocket is warming up.
      * Android TextToSpeech is completely bypassed and disabled.
      */
-    fun speakNativeAiAudio(text: String, onDone: (() -> Unit)? = null) {
+    fun speakNativeAiAudio(text: String, forceRest: Boolean = false, onDone: (() -> Unit)? = null) {
         if (text.isBlank()) {
             onDone?.invoke()
             return
@@ -67,12 +67,12 @@ class ZaraSpeechOutputController(
         val service = JarvisConversationService.activeInstance
         val ws = service?.getLiveWebSocket()
 
-        if (ws != null && ws.isSessionReady()) {
+        if (!forceRest && ws != null && ws.isSessionReady()) {
             Log.i(TAG, "Streaming text to Gemini Live for native neural audio generation: '$text'")
             ws.sendClientContent(text)
             onDone?.invoke()
         } else {
-            Log.i(TAG, "Gemini Live session not ready. Synthesizing neural audio via Gemini REST API: '$text'")
+            Log.i(TAG, "Synthesizing neural audio via Gemini REST TTS API (forceRest=$forceRest): '$text'")
             val app = context.applicationContext as? JarvisApp
             val apiKey = app?.preferences?.apiKey?.trim().orEmpty()
             val voiceName = ZaraVoicePreferenceManager.getGeminiVoiceName(context)

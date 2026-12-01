@@ -6,8 +6,8 @@
         <item>Top</item>
         <item>Bottom</item>
     </string-array>
-    <string name="app_name">Atherx</string>
-    <string name="jarvis_title">Atherx</string>
+    <string name="app_name">Zara</string>
+    <string name="jarvis_title">Zara</string>
 
     <string name="state_idle">IDLE</string>
     <string name="state_listening">LISTENING</string>
@@ -41,7 +41,7 @@
     <string name="btn_save">Save</string>
     <string name="btn_paste">Paste from clipboard</string>
     <string name="chat_label_you">YOU</string>
-    <string name="chat_label_jarvis">Atherx</string>
+    <string name="chat_label_jarvis">Zara</string>
 
     <string name="accessibility_service_desc">Provides automation for sending WhatsApp messages and executing approved hands-free actions for Zara AI Assistant.</string>
     <string name="memory_title">MEMORY CORE</string>
