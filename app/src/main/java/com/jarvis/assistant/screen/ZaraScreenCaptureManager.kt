@@ -1,9 +1,9 @@
 package com.jarvis.assistant.screen
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.util.Log
-import com.jarvis.assistant.accessibility.ZaraAccessibilityService
 import com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.vision.ScreenCaptureManager
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,10 +27,13 @@ object ZaraScreenCaptureManager {
             // Method 1: Check if ScreenCaptureManager has a fresh frame from MediaProjection
             val projectionMgr = ScreenCaptureManager.getInstance()
             if (projectionMgr.hasRecentFrame(1500L)) {
-                val frame = projectionMgr.captureSnapshot()
-                if (frame != null) {
-                    Log.d(TAG, "Acquired screen bitmap via active MediaProjection stream")
-                    return@withTimeoutOrNull frame
+                val jpeg = projectionMgr.captureSnapshotJpeg()
+                if (jpeg != null) {
+                    val frame = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+                    if (frame != null) {
+                        Log.d(TAG, "Acquired screen bitmap via active MediaProjection stream")
+                        return@withTimeoutOrNull frame
+                    }
                 }
             }
 
@@ -47,10 +50,13 @@ object ZaraScreenCaptureManager {
             }
 
             // Method 3: Fallback to any cached bitmap from MediaProjection
-            val fallbackBitmap = projectionMgr.captureSnapshot()
-            if (fallbackBitmap != null) {
-                Log.d(TAG, "Acquired screen bitmap via MediaProjection fallback snapshot")
-                return@withTimeoutOrNull fallbackBitmap
+            val fallbackJpeg = projectionMgr.captureSnapshotJpeg()
+            if (fallbackJpeg != null) {
+                val fallbackBitmap = BitmapFactory.decodeByteArray(fallbackJpeg, 0, fallbackJpeg.size)
+                if (fallbackBitmap != null) {
+                    Log.d(TAG, "Acquired screen bitmap via MediaProjection fallback snapshot")
+                    return@withTimeoutOrNull fallbackBitmap
+                }
             }
 
             Log.w(TAG, "No screen capture mechanism currently available")

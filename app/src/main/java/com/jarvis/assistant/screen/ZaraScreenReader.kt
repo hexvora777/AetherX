@@ -2,6 +2,7 @@ package com.jarvis.assistant.screen
 
 import android.content.Context
 import com.jarvis.assistant.accessibility.ZaraAccessibilityService
+import com.jarvis.assistant.security.ZaraSensitiveDataFilter
 import java.util.Locale
 
 /**
@@ -35,7 +36,7 @@ object ZaraScreenReader {
         for (elem in hierarchy.elements) {
             val label = elem.text.ifBlank { elem.contentDescription }
             if (label.isNotBlank()) {
-                val sanitized = ScreenPrivacyFilter.sanitizeText(label)
+                val sanitized = ZaraSensitiveDataFilter.sanitizeText(label)
                 allLabels.add(sanitized)
 
                 if (elem.isClickable || elem.type == "Button") {

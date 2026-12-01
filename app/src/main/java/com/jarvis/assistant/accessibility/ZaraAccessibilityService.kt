@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 4. Window, activity, and foreground application state awareness.
  * 5. Direct system navigation: Back, Home, Recents, Notifications, QuickSettings.
  */
-class ZaraAccessibilityService : JarvisAccessibilityService() {
+class ZaraAccessibilityService : AccessibilityService() {
 
     enum class ScrollDirection { UP, DOWN, LEFT, RIGHT }
     enum class ScrollDistance(val fraction: Float) {
@@ -114,7 +114,6 @@ class ZaraAccessibilityService : JarvisAccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        super.onAccessibilityEvent(event)
         event ?: return
 
         val pkg = event.packageName?.toString().orEmpty()
@@ -126,6 +125,10 @@ class ZaraAccessibilityService : JarvisAccessibilityService() {
                 _currentActivity.value = cls
             }
         }
+    }
+
+    override fun onInterrupt() {
+        Log.w(TAG, "ZaraAccessibilityService interrupted")
     }
 
     override fun onDestroy() {

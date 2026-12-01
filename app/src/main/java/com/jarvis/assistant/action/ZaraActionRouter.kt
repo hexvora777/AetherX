@@ -170,21 +170,24 @@ object ZaraActionRouter {
             }
 
             "get_notifications", "summarize_notifications" -> {
-                val briefing = ZaraNotificationBriefingManager.generateVoiceBriefing(context, isTamil = false)
-                val briefingTa = ZaraNotificationBriefingManager.generateVoiceBriefing(context, isTamil = true)
+                val briefing = com.jarvis.assistant.notification.NotificationContextProvider.formatVoiceResponse(context, "notifications")
                 return RouteResult(
                     tier = RoutingTier.TIER_2_MEDIA_NOTIFICATIONS,
                     success = true,
                     verified = true,
                     messageEnglish = briefing,
-                    messageTamil = briefingTa
+                    messageTamil = briefing
                 )
             }
 
             "reply_notification" -> {
-                val key = (args["notification_key"] as? String) ?: ""
-                val text = (args["reply_text"] as? String) ?: ""
-                val ok = com.jarvis.assistant.island.ZaraIslandNotificationService.replyToNotification(key, text)
+                val sender = (args["sender"] ?: args["notification_key"] ?: "").toString()
+                val text = (args["reply_text"] ?: args["message"] ?: "").toString()
+                val matches = if (sender.isNotBlank()) com.jarvis.assistant.notification.NotificationRepository.getBySender(sender) else com.jarvis.assistant.notification.NotificationRepository.getActiveList().filter { it.canReply }
+                val target = matches.firstOrNull()
+                val ok = if (target?.replyAction != null && text.isNotBlank()) {
+                    com.jarvis.assistant.notification.NotificationReplyManager.sendReply(context, target.replyAction, text)
+                } else false
                 return RouteResult(
                     tier = RoutingTier.TIER_2_MEDIA_NOTIFICATIONS,
                     success = ok,
