@@ -59,6 +59,18 @@ class ZaraAIOrchestrator(private val context: Context) {
      * Returns true if handled directly; returns false if query should stream to Gemini Live.
      */
     fun processVoiceUtterance(utterance: String, onVocalFeedback: (String) -> Unit): Boolean {
+        return try {
+            processVoiceUtteranceInternal(utterance, onVocalFeedback)
+        } catch (se: SecurityException) {
+            Log.w(TAG, "Permission denied in local orchestrator; delegating to Gemini", se)
+            false
+        } catch (t: Throwable) {
+            Log.e(TAG, "Local orchestrator error; delegating to Gemini", t)
+            false
+        }
+    }
+
+    private fun processVoiceUtteranceInternal(utterance: String, onVocalFeedback: (String) -> Unit): Boolean {
         // Priority 1: Strict Single Confirmation Gate (Category B Actions)
         if (MessageExecutionGate.hasPendingConfirmation()) {
             val gateResult = MessageExecutionGate.handleUserVoiceTurn(utterance)
@@ -97,8 +109,16 @@ class ZaraAIOrchestrator(private val context: Context) {
         }
 
         // Priority 1.5: High-Speed Universal Action Routing (Tamil, Tanglish, English Commands)
-        val directResult = kotlinx.coroutines.runBlocking {
-            com.jarvis.assistant.action.ZaraCommandRouter.routeSpokenUtterance(context, utterance)
+        val directResult = try {
+            kotlinx.coroutines.runBlocking {
+                com.jarvis.assistant.action.ZaraCommandRouter.routeSpokenUtterance(context, utterance)
+            }
+        } catch (se: SecurityException) {
+            Log.w(TAG, "Direct command router permission denied; falling through", se)
+            null
+        } catch (t: Throwable) {
+            Log.w(TAG, "Direct command router failed; falling through", t)
+            null
         }
         if (directResult != null) {
             val isTamil = utterance.any { it in '\u0B80'..'\u0BFF' } ||
@@ -144,7 +164,15 @@ class ZaraAIOrchestrator(private val context: Context) {
         }
 
         // Priority 4: Incoming Call & Notification priority
-        val hasCall = callManager.hasActiveRingingCall()
+        val hasCall = try {
+            callManager.hasActiveRingingCall()
+        } catch (se: SecurityException) {
+            Log.w(TAG, "READ_PHONE_STATE denied while checking active ringing call", se)
+            false
+        } catch (t: Throwable) {
+            Log.w(TAG, "Active ringing call check failed", t)
+            false
+        }
         val hasNotif = NotificationEventManager.hasPendingReply()
 
         val routed = IntentRouter.route(utterance, hasCall, hasNotif)

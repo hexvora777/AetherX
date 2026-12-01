@@ -97,10 +97,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.9.3
-          name: "Zara AI Assistant v5.9.3 — Launch Crash, Android 16 FGS & Recovery Fix"
+          tag_name: v5.9.4
+          name: "Zara AI Assistant v5.9.4 — Fix Telecom READ_PHONE_STATE SecurityException"
           body: |
-            ### Zara AI Assistant v5.9.3 (Release Build 593)
+            ### Zara AI Assistant v5.9.4 (Release Build 594)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English

@@ -1966,15 +1966,20 @@ class JarvisConversationService : Service() {
         val userQuery = currentTurnUserText.toString().trim()
         val handledLocally = if (userQuery.isNotBlank()) {
             _liveUserTranscript.value = userQuery
-            com.jarvis.assistant.orchestrator.ZaraAIOrchestrator.getInstance(this@JarvisConversationService)
-                .processVoiceUtterance(userQuery) { vocalFeedback ->
-                    speakImmediateVoiceResponse(vocalFeedback, forceRest = true) {
-                        val nextState = if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE
-                        stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "ORCHESTRATOR_DONE", continueListening = _isSessionOn.value)
-                        setConversationState(nextState)
-                        com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, nextState)
+            try {
+                com.jarvis.assistant.orchestrator.ZaraAIOrchestrator.getInstance(this@JarvisConversationService)
+                    .processVoiceUtterance(userQuery) { vocalFeedback ->
+                        speakImmediateVoiceResponse(vocalFeedback, forceRest = true) {
+                            val nextState = if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE
+                            stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "ORCHESTRATOR_DONE", continueListening = _isSessionOn.value)
+                            setConversationState(nextState)
+                            com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, nextState)
+                        }
                     }
-                }
+            } catch (t: Throwable) {
+                Log.e("JarvisService", "Local voice utterance orchestration failed; falling back to Gemini", t)
+                false
+            }
         } else {
             false
         }
@@ -4354,9 +4359,13 @@ class JarvisConversationService : Service() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun isPhoneCallActive(): Boolean {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
         if (audioManager.mode == AudioManager.MODE_IN_CALL) return true
+        if (!com.jarvis.assistant.telecom.CallPermissionManager.hasPhoneStatePermission(this)) {
+            return false
+        }
         try {
             val telephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
             if (telephonyManager != null && telephonyManager.callState != android.telephony.TelephonyManager.CALL_STATE_IDLE) {

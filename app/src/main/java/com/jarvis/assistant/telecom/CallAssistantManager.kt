@@ -107,7 +107,7 @@ class CallAssistantManager(private val context: Context) {
      * Supports English, Tamil, and Tanglish.
      */
     fun handleCallVoiceCommand(command: String, onFeedback: (String) -> Unit): Boolean {
-        if (!isRinging && !actionVerifier.isCallStillRinging()) {
+        if (!hasActiveRingingCall()) {
             return false
         }
         val lower = command.lowercase().trim()
@@ -150,6 +150,15 @@ class CallAssistantManager(private val context: Context) {
     }
 
     fun hasActiveRingingCall(): Boolean {
-        return isRinging || actionVerifier.isCallStillRinging()
+        if (isRinging) return true
+        return try {
+            actionVerifier.isCallStillRinging()
+        } catch (se: SecurityException) {
+            Log.w(TAG, "READ_PHONE_STATE denied while checking active ringing call", se)
+            false
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to check active ringing call", e)
+            false
+        }
     }
 }

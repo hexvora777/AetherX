@@ -54,6 +54,10 @@ class IncomingCallMonitor(private val context: Context, private val onStateChang
 
     private fun registerTelephonyCallback() {
         if (telephonyManager == null) return
+        if (!CallPermissionManager.hasPhoneStatePermission(context)) {
+            Log.i(TAG, "Skipping TelephonyCallback registration: READ_PHONE_STATE not granted.")
+            return
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 telephonyManager.registerTelephonyCallback(
@@ -73,6 +77,8 @@ class IncomingCallMonitor(private val context: Context, private val onStateChang
                     }
                 }, PhoneStateListener.LISTEN_CALL_STATE)
             }
+        } catch (se: SecurityException) {
+            Log.w(TAG, "TelephonyCallback registration denied: ${se.message}")
         } catch (e: Exception) {
             Log.w(TAG, "TelephonyCallback registration failed: ${e.message}")
         }
