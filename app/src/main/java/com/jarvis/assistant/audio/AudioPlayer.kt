@@ -19,9 +19,14 @@ class AudioPlayer(
         const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
     }
 
+    private data class QueuedAudio(
+        val pcm: ByteArray,
+        val isFinalChunk: Boolean = false
+    )
+
     private var audioTrack: AudioTrack? = null
     private val trackLock = Any()
-    private val audioQueue = LinkedBlockingQueue<ByteArray>()
+    private val audioQueue = LinkedBlockingQueue<QueuedAudio>()
     private val isRunning = AtomicBoolean(false)
     private val isPlayingState = AtomicBoolean(false)
     private var playbackThread: Thread? = null
@@ -80,8 +85,8 @@ class AudioPlayer(
                     // If not currently playing, wait for chunks and start AudioTrack before writing
                     if (!isPlayingState.get()) {
                         val firstChunk = audioQueue.poll(30, TimeUnit.MILLISECONDS)
-                        if (firstChunk != null && firstChunk.isNotEmpty()) {
-                            isTurnComplete.set(false)
+                        if (firstChunk != null && firstChunk.pcm.isNotEmpty()) {
+                            isTurnComplete.set(firstChunk.isFinalChunk)
                             isPlayingState.set(true)
                             silenceCounter = 0
                             onPlaybackStateChanged(true)
@@ -99,8 +104,8 @@ class AudioPlayer(
                                 }
                             }
 
-                            writeToTrack(firstChunk)
-                            val amplitude = AudioUtils.calculateRmsNormalized(firstChunk, firstChunk.size)
+                            writeToTrack(firstChunk.pcm)
+                            val amplitude = AudioUtils.calculateRmsNormalized(firstChunk.pcm, firstChunk.pcm.size)
                             onPlaybackAmplitude(amplitude)
                         }
                         continue
@@ -108,12 +113,15 @@ class AudioPlayer(
 
                     // Currently playing: stream incoming chunks to the hardware AudioTrack
                     val chunk = audioQueue.poll(20, TimeUnit.MILLISECONDS)
-                    if (chunk != null && chunk.isNotEmpty()) {
+                    if (chunk != null && chunk.pcm.isNotEmpty()) {
+                        if (chunk.isFinalChunk) {
+                            isTurnComplete.set(true)
+                        }
                         silenceCounter = 0
-                        val amplitude = AudioUtils.calculateRmsNormalized(chunk, chunk.size)
+                        val amplitude = AudioUtils.calculateRmsNormalized(chunk.pcm, chunk.pcm.size)
                         onPlaybackAmplitude(amplitude)
 
-                        writeToTrack(chunk)
+                        writeToTrack(chunk.pcm)
                     } else {
                         silenceCounter++
                         // Clean turn completion:
@@ -143,21 +151,47 @@ class AudioPlayer(
         }
     }
 
-    fun enqueueAudio(pcmData: ByteArray) {
-        val rawPcm = if (pcmData.size > 44 &&
-            pcmData[0] == 'R'.code.toByte() &&
-            pcmData[1] == 'I'.code.toByte() &&
-            pcmData[2] == 'F'.code.toByte() &&
-            pcmData[3] == 'F'.code.toByte()
+    private fun extractPcmFromWavIfPresent(data: ByteArray): ByteArray {
+        if (data.size <= 12 ||
+            data[0] != 'R'.code.toByte() ||
+            data[1] != 'I'.code.toByte() ||
+            data[2] != 'F'.code.toByte() ||
+            data[3] != 'F'.code.toByte()
         ) {
-            pcmData.copyOfRange(44, pcmData.size)
-        } else {
-            pcmData
+            return data
         }
+        // Scan RIFF chunks for the actual "data" subchunk instead of assuming a fixed 44-byte header
+        var offset = 12
+        while (offset + 8 <= data.size) {
+            val isData = data[offset] == 'd'.code.toByte() &&
+                data[offset + 1] == 'a'.code.toByte() &&
+                data[offset + 2] == 't'.code.toByte() &&
+                data[offset + 3] == 'a'.code.toByte()
+            val chunkSize = (data[offset + 4].toInt() and 0xFF) or
+                ((data[offset + 5].toInt() and 0xFF) shl 8) or
+                ((data[offset + 6].toInt() and 0xFF) shl 16) or
+                ((data[offset + 7].toInt() and 0xFF) shl 24)
+            val dataStart = offset + 8
+            if (isData) {
+                val end = if (chunkSize > 0 && dataStart + chunkSize <= data.size) {
+                    dataStart + chunkSize
+                } else {
+                    data.size
+                }
+                return data.copyOfRange(dataStart, end)
+            }
+            if (chunkSize < 0) break
+            offset = dataStart + chunkSize + (chunkSize and 1)
+        }
+        return if (data.size > 44) data.copyOfRange(44, data.size) else ByteArray(0)
+    }
+
+    fun enqueueAudio(pcmData: ByteArray, isFinalChunk: Boolean = false) {
+        val rawPcm = extractPcmFromWavIfPresent(pcmData)
         if (rawPcm.size >= 16) {
             val validLen = rawPcm.size and 1.inv()
             val aligned = if (validLen == rawPcm.size) rawPcm else rawPcm.copyOf(validLen)
-            audioQueue.offer(aligned)
+            audioQueue.offer(QueuedAudio(aligned, isFinalChunk))
         }
     }
 

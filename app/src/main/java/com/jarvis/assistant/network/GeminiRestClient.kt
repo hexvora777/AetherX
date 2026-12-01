@@ -1,5 +1,6 @@
 package com.jarvis.assistant.network
 
+import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,8 +15,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * High-reliability REST client for Gemini generateContent API.
- * Used as an ultra-fast fallback whenever Gemini Live WebSocket encounters timeouts,
- * connection drops, or model errors, guaranteeing Zara always generates a response.
+ * Used for text chat and as an ultra-fast fallback whenever Gemini Live WebSocket encounters
+ * timeouts, connection drops, or model errors, guaranteeing Zara always generates a response.
  */
 object GeminiRestClient {
     private const val TAG = "GeminiRestClient"
@@ -23,16 +24,28 @@ object GeminiRestClient {
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(7, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .writeTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
+
+    private fun resolveRestTextModel(model: String): String {
+        val cleanModel = model.removePrefix("models/").trim()
+        return when {
+            cleanModel.isBlank() ||
+            cleanModel.contains("live", ignoreCase = true) ||
+            cleanModel.contains("agent", ignoreCase = true) ||
+            cleanModel.contains("tts", ignoreCase = true) -> "gemini-3.8-flash"
+            else -> cleanModel
+        }
+    }
 
     suspend fun generateContent(
         apiKey: String,
         prompt: String,
         systemInstruction: String? = null,
-        model: String = "gemini-2.5-flash"
+        model: String = "gemini-3.8-flash",
+        history: List<Pair<String, String>> = emptyList()
     ): Result<String> = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("Gemini API key is missing"))
@@ -41,77 +54,147 @@ object GeminiRestClient {
             return@withContext Result.failure(IllegalArgumentException("Prompt is empty"))
         }
 
-        try {
-            val cleanModel = if (model.startsWith("models/")) model.removePrefix("models/") else model
-            val targetModel = when (cleanModel) {
-                "gemini-3.8-live", "gemini-3.1-flash-live-preview" -> "gemini-2.5-flash"
-                else -> cleanModel.ifBlank { "gemini-2.5-flash" }
-            }
-            val url = "$BASE_URL/$targetModel:generateContent?key=$apiKey"
-
-            val jsonBody = JSONObject().apply {
-                val contentsArray = JSONArray().apply {
+        val contentsArray = JSONArray().apply {
+            for ((userMsg, assistantReply) in history.takeLast(6)) {
+                if (userMsg.isNotBlank() && !userMsg.startsWith("[Non-Owner")) {
                     put(JSONObject().apply {
                         put("role", "user")
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply {
-                                put("text", prompt)
-                            })
-                        })
+                        put("parts", JSONArray().put(JSONObject().put("text", userMsg)))
                     })
                 }
-                put("contents", contentsArray)
-
-                if (!systemInstruction.isNullOrBlank()) {
-                    put("systemInstruction", JSONObject().apply {
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply {
-                                put("text", systemInstruction)
-                            })
-                        })
+                if (assistantReply.isNotBlank() &&
+                    assistantReply != "(Audio response)" &&
+                    assistantReply != "Thinking..."
+                ) {
+                    put(JSONObject().apply {
+                        put("role", "model")
+                        put("parts", JSONArray().put(JSONObject().put("text", assistantReply)))
                     })
                 }
-
-                put("generationConfig", JSONObject().apply {
-                    put("temperature", 0.7)
-                    put("maxOutputTokens", 1200)
-                })
             }
+            put(JSONObject().apply {
+                put("role", "user")
+                put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+            })
+        }
 
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            val requestBody = jsonBody.toString().toRequestBody(mediaType)
-            val request = Request.Builder()
-                .url(url)
-                .post(requestBody)
-                .build()
+        executeGenerateContent(apiKey, contentsArray, systemInstruction, resolveRestTextModel(model))
+    }
 
-            val response = httpClient.newCall(request).execute()
-            response.use { resp ->
-                val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    Log.e(TAG, "Gemini REST error HTTP ${resp.code}: $body")
-                    return@withContext Result.failure(IOException("HTTP ${resp.code}: $body"))
+    /**
+     * Generates a text reply directly from captured 16kHz mono PCM audio using Gemini multimodal
+     * understanding. Ensures Tamil, Tanglish, and English voice turns always get a real answer
+     * even when offline Vosk (en-US) produces no transcript and Gemini Live WebSocket is unavailable.
+     */
+    suspend fun generateContentFromAudio(
+        apiKey: String,
+        pcm16kAudio: ByteArray,
+        systemInstruction: String? = null,
+        model: String = "gemini-3.8-flash"
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Gemini API key is missing"))
+        }
+        if (pcm16kAudio.size < 320) {
+            return@withContext Result.failure(IllegalArgumentException("Audio buffer is empty"))
+        }
+
+        val wavBytes = wrapPcmInWav(pcm16kAudio, sampleRate = 16000, channels = 1)
+        val audioBase64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
+
+        val contentsArray = JSONArray().apply {
+            put(JSONObject().apply {
+                put("role", "user")
+                put("parts", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("inlineData", JSONObject().apply {
+                            put("mimeType", "audio/wav")
+                            put("data", audioBase64)
+                        })
+                    })
+                    put(JSONObject().apply {
+                        put("text", "Listen to this user voice message carefully (it may be Tamil, Tanglish, Hindi, or English) and reply naturally, concisely, and warmly in the same language.")
+                    })
+                })
+            })
+        }
+
+        executeGenerateContent(apiKey, contentsArray, systemInstruction, resolveRestTextModel(model))
+    }
+
+    private fun executeGenerateContent(
+        apiKey: String,
+        contentsArray: JSONArray,
+        systemInstruction: String?,
+        primaryModel: String
+    ): Result<String> {
+        val candidateModels = listOf(primaryModel, "gemini-3.8-flash", "gemini-2.5-flash").distinct()
+        var lastFailure: Throwable? = null
+
+        for (targetModel in candidateModels) {
+            try {
+                val url = "$BASE_URL/$targetModel:generateContent?key=$apiKey"
+                val jsonBody = JSONObject().apply {
+                    put("contents", contentsArray)
+                    if (!systemInstruction.isNullOrBlank()) {
+                        put("systemInstruction", JSONObject().apply {
+                            put("parts", JSONArray().put(JSONObject().put("text", systemInstruction)))
+                        })
+                    }
+                    put("generationConfig", JSONObject().apply {
+                        if (!targetModel.contains("3.8")) {
+                            put("temperature", 0.7)
+                        }
+                        put("maxOutputTokens", 1200)
+                    })
                 }
 
-                val jsonResponse = JSONObject(body)
-                val candidates = jsonResponse.optJSONArray("candidates")
-                if (candidates != null && candidates.length() > 0) {
-                    val firstCandidate = candidates.getJSONObject(0)
-                    val content = firstCandidate.optJSONObject("content")
-                    val parts = content?.optJSONArray("parts")
-                    if (parts != null && parts.length() > 0) {
-                        val text = parts.getJSONObject(0).optString("text", "").trim()
-                        if (text.isNotBlank()) {
-                            return@withContext Result.success(text)
+                val mediaType = "application/json; charset=utf-8".toMediaType()
+                val requestBody = jsonBody.toString().toRequestBody(mediaType)
+                val request = Request.Builder()
+                    .url(url)
+                    .post(requestBody)
+                    .build()
+
+                httpClient.newCall(request).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        Log.e(TAG, "Gemini REST error ($targetModel) HTTP ${resp.code}: $body")
+                        lastFailure = IOException("HTTP ${resp.code}: $body")
+                        // Retry next fallback model on 400/404 model/param errors; fail fast on 401/403 auth
+                        if (resp.code == 401 || resp.code == 403) {
+                            return Result.failure(lastFailure!!)
+                        }
+                        return@use
+                    }
+
+                    val jsonResponse = JSONObject(body)
+                    val candidates = jsonResponse.optJSONArray("candidates")
+                    if (candidates != null && candidates.length() > 0) {
+                        val content = candidates.getJSONObject(0).optJSONObject("content")
+                        val parts = content?.optJSONArray("parts")
+                        if (parts != null) {
+                            val sb = StringBuilder()
+                            for (i in 0 until parts.length()) {
+                                val part = parts.getJSONObject(i)
+                                if (part.optBoolean("thought", false)) continue
+                                val text = part.optString("text", "")
+                                if (text.isNotEmpty()) sb.append(text)
+                            }
+                            val finalReply = sb.toString().trim()
+                            if (finalReply.isNotBlank()) {
+                                return Result.success(finalReply)
+                            }
                         }
                     }
+                    lastFailure = IOException("Empty response from Gemini REST API ($targetModel)")
                 }
-                Result.failure(IOException("Empty response from Gemini REST API"))
+            } catch (e: Exception) {
+                Log.e(TAG, "executeGenerateContent ($targetModel) exception: ${e.message}", e)
+                lastFailure = e
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "generateContent exception: ${e.message}", e)
-            Result.failure(e)
         }
+        return Result.failure(lastFailure ?: IOException("Gemini REST request failed"))
     }
 
     /**
@@ -189,7 +272,7 @@ object GeminiRestClient {
     /**
      * Synthesizes speech using Gemini's native neural audio generation.
      * Returns audio bytes formatted with a standard WAV container header,
-     * ready for native Android MediaPlayer playback.
+     * ready for native Android AudioTrack / MediaPlayer playback.
      */
     suspend fun synthesizeSpeech(
         apiKey: String,
@@ -200,85 +283,89 @@ object GeminiRestClient {
         if (apiKey.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("Gemini API key is missing"))
         }
-        if (text.isBlank()) {
+        val cleanText = text.trim()
+        if (cleanText.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("Text is blank"))
         }
 
-        try {
-            val cleanModel = if (model.startsWith("models/")) model.removePrefix("models/") else model
-            val targetModel = when {
-                cleanModel.contains("tts") -> cleanModel
-                cleanModel.contains("2.0-flash") -> cleanModel
-                else -> "gemini-3.8-flash-tts"
-            }
-            val liveVoice = com.jarvis.assistant.audio.ZaraVoicePreferenceManager.getGeminiLiveVoiceName(voiceName)
-            val url = "$BASE_URL/$targetModel:generateContent?key=$apiKey"
+        val cleanModel = model.removePrefix("models/").trim()
+        val preferred = if (cleanModel.contains("tts")) cleanModel else "gemini-3.8-flash-tts"
+        val candidateModels = listOf(
+            preferred,
+            "gemini-3.8-flash-tts",
+            "gemini-3.8-flash-lite-tts",
+            "gemini-2.5-flash-preview-tts"
+        ).distinct()
 
-            val jsonBody = JSONObject().apply {
-                val contentsArray = JSONArray().apply {
-                    put(JSONObject().apply {
-                        put("role", "user")
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply {
-                                put("text", "Read this text aloud in Tamil (ta-IN) with warm, natural, human conversational emotion. Output only audio:\n$text")
+        val liveVoice = com.jarvis.assistant.audio.ZaraVoicePreferenceManager.getGeminiLiveVoiceName(voiceName)
+        var lastError: Throwable? = null
+
+        for (targetModel in candidateModels) {
+            try {
+                val url = "$BASE_URL/$targetModel:generateContent?key=$apiKey"
+                val jsonBody = JSONObject().apply {
+                    put("contents", JSONArray().apply {
+                        put(JSONObject().apply {
+                            put("role", "user")
+                            put("parts", JSONArray().put(JSONObject().put("text", cleanText)))
+                        })
+                    })
+                    put("generationConfig", JSONObject().apply {
+                        put("responseModalities", JSONArray().put("AUDIO"))
+                        put("speechConfig", JSONObject().apply {
+                            put("voiceConfig", JSONObject().apply {
+                                put("prebuiltVoiceConfig", JSONObject().apply {
+                                    put("voiceName", liveVoice)
+                                })
                             })
                         })
                     })
                 }
-                put("contents", contentsArray)
 
-                put("generationConfig", JSONObject().apply {
-                    put("responseModalities", JSONArray().put("AUDIO"))
-                    put("speechConfig", JSONObject().apply {
-                        put("voiceConfig", JSONObject().apply {
-                            put("prebuiltVoiceConfig", JSONObject().apply {
-                                put("voiceName", liveVoice)
-                            })
-                        })
-                    })
-                    put("temperature", 0.6)
-                })
-            }
+                val mediaType = "application/json; charset=utf-8".toMediaType()
+                val requestBody = jsonBody.toString().toRequestBody(mediaType)
+                val request = Request.Builder()
+                    .url(url)
+                    .post(requestBody)
+                    .build()
 
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            val requestBody = jsonBody.toString().toRequestBody(mediaType)
-            val request = Request.Builder()
-                .url(url)
-                .post(requestBody)
-                .build()
+                httpClient.newCall(request).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        Log.e(TAG, "synthesizeSpeech ($targetModel) HTTP error ${resp.code}: $body")
+                        lastError = IOException("HTTP ${resp.code}: $body")
+                        if (resp.code == 401 || resp.code == 403) {
+                            return@withContext Result.failure(lastError!!)
+                        }
+                        return@use
+                    }
 
-            val response = httpClient.newCall(request).execute()
-            response.use { resp ->
-                val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    Log.e(TAG, "synthesizeSpeech HTTP error ${resp.code}: $body")
-                    return@withContext Result.failure(IOException("HTTP ${resp.code}: $body"))
-                }
-
-                val jsonResponse = JSONObject(body)
-                val candidates = jsonResponse.optJSONArray("candidates")
-                if (candidates != null && candidates.length() > 0) {
-                    val parts = candidates.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts")
-                    if (parts != null) {
-                        for (i in 0 until parts.length()) {
-                            val part = parts.getJSONObject(i)
-                            val inlineData = part.optJSONObject("inlineData")
-                            if (inlineData != null) {
-                                val base64Data = inlineData.optString("data")
-                                if (base64Data.isNotBlank()) {
-                                    val decoded = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT)
-                                    val wavBytes = wrapPcmInWav(decoded, sampleRate = 24000, channels = 1)
-                                    return@withContext Result.success(wavBytes)
+                    val jsonResponse = JSONObject(body)
+                    val candidates = jsonResponse.optJSONArray("candidates")
+                    if (candidates != null && candidates.length() > 0) {
+                        val parts = candidates.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts")
+                        if (parts != null) {
+                            for (i in 0 until parts.length()) {
+                                val part = parts.getJSONObject(i)
+                                val inlineData = part.optJSONObject("inlineData")
+                                if (inlineData != null) {
+                                    val base64Data = inlineData.optString("data")
+                                    if (base64Data.isNotBlank()) {
+                                        val decoded = Base64.decode(base64Data, Base64.DEFAULT)
+                                        val wavBytes = wrapPcmInWav(decoded, sampleRate = 24000, channels = 1)
+                                        return@withContext Result.success(wavBytes)
+                                    }
                                 }
                             }
                         }
                     }
+                    lastError = IOException("No audio content in Gemini TTS response ($targetModel)")
                 }
-                Result.failure(IOException("No audio content in Gemini response"))
+            } catch (e: Exception) {
+                Log.e(TAG, "synthesizeSpeech ($targetModel) exception: ${e.message}", e)
+                lastError = e
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "synthesizeSpeech exception: ${e.message}", e)
-            Result.failure(e)
         }
+        Result.failure(lastError ?: IOException("Speech synthesis failed"))
     }
 }

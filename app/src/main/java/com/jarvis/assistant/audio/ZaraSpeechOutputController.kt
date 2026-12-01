@@ -89,9 +89,15 @@ class ZaraSpeechOutputController(
                             val audioBytes = result.getOrNull()
                             if (audioBytes != null && audioBytes.isNotEmpty()) {
                                 onGeminiAudioStarted()
-                                service.playNativeAudio(audioBytes)
+                                service.playNativeAudio(audioBytes, isFinalChunk = true)
                                 val durationMs = (audioBytes.size * 1000L) / (AudioPlayer.SAMPLE_RATE * 2)
-                                delay(durationMs + 250)
+                                val maxWaitAt = System.currentTimeMillis() + durationMs + 2500L
+                                delay(minOf(durationMs, 150L))
+                                while (System.currentTimeMillis() < maxWaitAt &&
+                                    service.getAudioPlayer()?.isPlaying() == true
+                                ) {
+                                    delay(50L)
+                                }
                                 onGeminiAudioFinished()
                             }
                         } else {

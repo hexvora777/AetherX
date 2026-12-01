@@ -201,6 +201,16 @@ object IntelligentActivationEngine {
             service.setConversationState(ConversationState.THINKING, "Generating context greeting")
             service.executeUserVoiceCommand(prompt)
             Log.i(TAG, "Dispatched Contextual Greeting to Gemini Live: isWelcomeBack=$isWelcomeBack, trigger=${event.trigger}")
+            // Safety recovery: never remain stuck in THINKING if the server stays silent on greeting
+            scope.launch {
+                kotlinx.coroutines.delay(7000L)
+                if (JarvisConversationService.isSessionOn.value &&
+                    JarvisConversationService.conversationState.value == ConversationState.THINKING &&
+                    service.getAudioPlayer()?.isPlaying() != true
+                ) {
+                    service.setConversationState(ConversationState.LISTENING, "Greeting timeout recovery")
+                }
+            }
         }
     }
 

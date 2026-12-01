@@ -83,6 +83,43 @@ class ChatRepository(
     }
 
     @Synchronized
+    fun addPendingTurn(userText: String, pendingReply: String = "Thinking..."): String {
+        val cleanUser = userText.trim()
+        val newTurn = ChatTurn(
+            userTranscript = cleanUser.ifEmpty { "(Audio query)" },
+            jarvisResponse = pendingReply
+        )
+        val currentList = _turns.value.toMutableList()
+        currentList.add(newTurn)
+        if (currentList.size > 100) {
+            currentList.removeAt(0)
+        }
+        _turns.value = currentList
+        return newTurn.id
+    }
+
+    @Synchronized
+    fun updateTurnResponse(turnId: String, jarvisText: String, updatedUserText: String? = null) {
+        val cleanJarvis = jarvisText.trim()
+        val currentList = _turns.value.toMutableList()
+        val idx = currentList.indexOfFirst { it.id == turnId }
+        if (idx < 0) {
+            addTurn(updatedUserText ?: "", cleanJarvis)
+            return
+        }
+        val existing = currentList[idx]
+        val finalUser = updatedUserText?.trim()?.takeIf { it.isNotBlank() } ?: existing.userTranscript
+        val updated = existing.copy(
+            userTranscript = finalUser,
+            jarvisResponse = cleanJarvis.ifEmpty { existing.jarvisResponse }
+        )
+        currentList[idx] = updated
+        _turns.value = currentList
+        preferences.saveChatHistory(currentList)
+        persistToRoom(finalUser, updated.jarvisResponse)
+    }
+
+    @Synchronized
     fun addTurn(userText: String, jarvisText: String) {
         val cleanUser = userText.trim()
         val cleanJarvis = jarvisText.trim()
@@ -110,7 +147,10 @@ class ChatRepository(
 
         _turns.value = currentList
         preferences.saveChatHistory(currentList)
+        persistToRoom(cleanUser, cleanJarvis)
+    }
 
+    private fun persistToRoom(cleanUser: String, cleanJarvis: String) {
         // Persist to Layer C Room SQLite Conversation Archive
         conversationDao?.let { dao ->
             sessionTurnCount++

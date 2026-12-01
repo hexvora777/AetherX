@@ -218,15 +218,146 @@ class JarvisConversationService : Service() {
         /** True while a foreground instance of this service exists in any mode. */
         fun isServiceRunning(): Boolean = activeInstance != null
 
+        private val restChatScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
         fun sendTextMessage(text: String) {
+            val cleanText = text.trim()
+            if (cleanText.isBlank()) return
+            val app = JarvisApp.instance
+            val turnId = app.chatRepository.addPendingTurn(cleanText, "Thinking...")
             val instance = activeInstance
             val ws = instance?.liveWebSocket
-            if (instance != null && ws != null && ws.isSessionReady()) {
-                ws.sendClientContent(text)
-            } else if (instance != null) {
-                instance.pendingCommandUtterance = text
+            if (instance != null && _isSessionOn.value && ws != null && ws.isSessionReady()) {
+                val seq = instance.beginTrackedTurn(chatTurnId = turnId, userText = cleanText)
+                instance.setConversationState(ConversationState.THINKING, "Chat text turn")
+                ws.sendClientContent(cleanText)
+                instance.serviceScope.launch(Dispatchers.IO) {
+                    delay(6000L)
+                    if (instance.activeTurnSequence.get() == seq && !instance.hasLiveResponseInCurrentTurn.get()) {
+                        executeRestChatFallback(app, cleanText, turnId, instance)
+                    }
+                }
+            } else {
+                executeRestChatFallback(app, cleanText, turnId, instance)
             }
-            JarvisApp.instance.chatRepository.addTurn(text, "")
+        }
+
+        private fun executeRestChatFallback(
+            app: JarvisApp,
+            text: String,
+            turnId: String,
+            service: JarvisConversationService?
+        ) {
+            restChatScope.launch {
+                val prefs = app.preferences
+                val apiKey = prefs.apiKey.trim()
+                if (apiKey.isBlank()) {
+                    app.chatRepository.updateTurnResponse(
+                        turnId,
+                        "Gemini API Key not configured. Open Settings → API & Connection and add your API key.",
+                        text
+                    )
+                    return@launch
+                }
+
+                val sysPrompt = service?.generateCurrentSystemPrompt() ?: withContext(Dispatchers.IO) {
+                    com.jarvis.assistant.util.PromptGenerator.generateSystemPrompt(
+                        personality = prefs.personality,
+                        userName = prefs.userName,
+                        memoryContext = app.memoryManager.getSystemPromptContext(),
+                        favoriteSong = app.memoryManager.resolveSongQuery("my favorite song"),
+                        userBirthday = prefs.userBirthday,
+                        userLocation = prefs.userLocation,
+                        isTorchOn = app.phoneControlManager.isTorchOn,
+                        language = prefs.language,
+                        isSilentExecutionMode = prefs.isSilentExecutionMode
+                    )
+                }
+
+                val history = app.chatRepository.turns.value
+                    .dropLast(1)
+                    .takeLast(6)
+                    .map { it.userTranscript to it.jarvisResponse }
+
+                val result = com.jarvis.assistant.network.GeminiRestClient.generateContent(
+                    apiKey = apiKey,
+                    prompt = text,
+                    systemInstruction = sysPrompt,
+                    model = prefs.aiModel,
+                    history = history
+                )
+
+                if (result.isSuccess) {
+                    val reply = result.getOrNull().orEmpty().ifBlank { "I'm ready to help." }
+                    app.chatRepository.updateTurnResponse(turnId, reply, text)
+                    app.memoryManager.addShortTermTurn(text, reply)
+                    if (service != null && _isSessionOn.value && !service.hasLiveResponseInCurrentTurn.get()) {
+                        service.hasLiveResponseInCurrentTurn.set(true)
+                        service.activeChatTurnId = null
+                        service.setConversationState(ConversationState.SPEAKING, "CHAT_REST_SPEAKING")
+                        service.speakImmediateVoiceResponse(reply, forceRest = true) {
+                            val next = if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE
+                            service.stateMachine?.onPlaybackFinish(
+                                service.stateMachine?.currentTurnId ?: 0L,
+                                "CHAT_REST_DONE",
+                                continueListening = _isSessionOn.value
+                            )
+                            service.setConversationState(next, "CHAT_REST_DONE")
+                        }
+                    }
+                } else {
+                    val err = result.exceptionOrNull()?.message ?: "Unable to connect to Gemini."
+                    val friendly = when {
+                        err.contains("401") || err.contains("403") || err.contains("API_KEY_INVALID", ignoreCase = true) ->
+                            "Invalid Gemini API Key ($err). Check Settings → API & Connection."
+                        err.contains("429") || err.contains("RESOURCE_EXHAUSTED", ignoreCase = true) ->
+                            "Gemini API quota/rate limit reached. Please wait a moment and try again."
+                        else -> "Could not reach Zara right now ($err)."
+                    }
+                    app.chatRepository.updateTurnResponse(turnId, friendly, text)
+                    if (service != null && _isSessionOn.value) {
+                        service.setConversationState(ConversationState.LISTENING, "CHAT_REST_ERROR")
+                    }
+                }
+            }
+        }
+
+        fun speakTextAloud(text: String) {
+            val clean = text.trim()
+            if (clean.isBlank()) return
+            val service = activeInstance
+            if (service != null) {
+                if (service.audioPlayer == null) {
+                    service.audioPlayer = AudioPlayer({}, {}).apply { start() }
+                }
+                service.speakImmediateVoiceResponse(clean, forceRest = true)
+                return
+            }
+            val app = JarvisApp.instance
+            val apiKey = app.preferences.apiKey.trim()
+            if (apiKey.isBlank()) return
+            val voice = com.jarvis.assistant.audio.ZaraVoicePreferenceManager.getGeminiVoiceName(app)
+            restChatScope.launch {
+                val ttsResult = com.jarvis.assistant.network.GeminiRestClient.synthesizeSpeech(apiKey, voice, clean)
+                val audioBytes = ttsResult.getOrNull() ?: return@launch
+                var transientPlayer: AudioPlayer? = null
+                val doneSignal = java.util.concurrent.CountDownLatch(1)
+                transientPlayer = AudioPlayer(
+                    onPlaybackStateChanged = { playing ->
+                        if (!playing) doneSignal.countDown()
+                    },
+                    onPlaybackAmplitude = {}
+                ).apply {
+                    start()
+                    enqueueAudio(audioBytes, isFinalChunk = true)
+                }
+                try {
+                    doneSignal.await(60, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (_: InterruptedException) {
+                } finally {
+                    transientPlayer.release()
+                }
+            }
         }
 
         fun cancelActiveTaskFromOverlay() {
@@ -246,14 +377,33 @@ class JarvisConversationService : Service() {
     private var audioRecorder: AudioRecorder? = null
     private var audioPlayer: AudioPlayer? = null
     fun getAudioPlayer(): AudioPlayer? = audioPlayer
-    fun playNativeAudio(pcmData: ByteArray) {
-        audioPlayer?.enqueueAudio(pcmData)
+    fun playNativeAudio(pcmData: ByteArray, isFinalChunk: Boolean = false) {
+        audioPlayer?.enqueueAudio(pcmData, isFinalChunk)
     }
     private var liveWebSocket: GeminiLiveWebSocket? = null
     fun getLiveWebSocket(): GeminiLiveWebSocket? = liveWebSocket
     private var inactivityJob: Job? = null
     private val currentTurnAssistantText = StringBuilder()
     private val currentTurnUserText = StringBuilder()
+    private val activeTurnSequence = java.util.concurrent.atomic.AtomicLong(0L)
+    private val hasLiveResponseInCurrentTurn = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile
+    private var activeChatTurnId: String? = null
+
+    private fun beginTrackedTurn(chatTurnId: String? = null, userText: String = ""): Long {
+        activeChatTurnId = chatTurnId
+        hasLiveResponseInCurrentTurn.set(false)
+        currentTurnAssistantText.clear()
+        currentTurnUserText.clear()
+        if (userText.isNotBlank()) {
+            currentTurnUserText.append(userText)
+            _liveUserTranscript.value = userText
+        } else {
+            _liveUserTranscript.value = ""
+        }
+        _liveAssistantResponse.value = ""
+        return activeTurnSequence.incrementAndGet()
+    }
     private var lastUserSpeechDetectedTime = 0L
     private var lastPlaybackEndTime = 0L
     private var hasSpeechInCurrentUtterance = false
@@ -326,11 +476,11 @@ class JarvisConversationService : Service() {
     private var autonomousLoopJob: Job? = null
     private val MAX_AUTONOMOUS_STEPS = 25
     // Mic voice-activity tuning with Human Vocal Isolation:
-    // Requires confirmed human pitch (70-450Hz) + formant body; rejects animal sounds & fan drone.
-    private val VAD_MIN_THRESHOLD = 0.030f
-    private val VAD_NOISE_MULTIPLIER = 1.9f
-    private val VAD_START_FRAMES = 4
-    private val VAD_MIN_UTTERANCE_FRAMES = 8
+    // Responsive to soft conversational Tamil/English speech while rejecting fan drone & non-human sounds.
+    private val VAD_MIN_THRESHOLD = 0.020f
+    private val VAD_NOISE_MULTIPLIER = 1.7f
+    private val VAD_START_FRAMES = 3
+    private val VAD_MIN_UTTERANCE_FRAMES = 4
     // Loop guard: once tripped, ALL automation tools are refused until the user speaks again.
     @Volatile
     private var autonomousHardStop = false
@@ -909,6 +1059,7 @@ class JarvisConversationService : Service() {
                     model = preferences.aiModel,
                     voiceName = com.jarvis.assistant.audio.ZaraVoicePreferenceManager.getLiveApiVoiceName(this@JarvisConversationService),
                     systemPrompt = systemPrompt,
+                    customEndpoint = preferences.customEndpoint,
                     listener = object : GeminiLiveWebSocket.Listener {
                         override fun onConnectionStateChanged(status: String) {
                             _connectionStatus.value = status
@@ -948,6 +1099,7 @@ class JarvisConversationService : Service() {
                         private var audioChunksReceivedInTurn = 0
 
                         override fun onAudioDataReceived(pcmData: ByteArray) {
+                            hasLiveResponseInCurrentTurn.set(true)
                             thinkingTimeoutJob?.cancel()
                             thinkingTimeoutJob = null
                             lastResponseTimedOut = false
@@ -979,7 +1131,9 @@ class JarvisConversationService : Service() {
                                 return
                             }
                             audioChunksReceivedInTurn++
-                            if (audioChunksReceivedInTurn % 25 == 1) {
+                            if (audioChunksReceivedInTurn == 1) {
+                                com.jarvis.assistant.audio.diagnostics.VoicePipelineDiagnostics.recordFirstChunkLatency()
+                            } else if (audioChunksReceivedInTurn % 25 == 1) {
                                 Log.d("JarvisService", "Streaming audio chunk #$audioChunksReceivedInTurn (${pcmData.size} bytes) to AudioPlayer")
                             }
                             stateMachine?.onPlaybackChunk(stateMachine?.currentTurnId ?: 0L, "onAudioDataReceived")
@@ -989,6 +1143,7 @@ class JarvisConversationService : Service() {
 
                         override fun onAssistantTextReceived(textChunk: String) {
                             if (textChunk.isEmpty()) return
+                            hasLiveResponseInCurrentTurn.set(true)
                             thinkingTimeoutJob?.cancel()
                             thinkingTimeoutJob = null
                             lastResponseTimedOut = false
@@ -1071,7 +1226,7 @@ class JarvisConversationService : Service() {
                                 Log.i("JarvisService", "Detected explicit STOP / standby command in user speech: '$userText'. Concluding conversation gracefully.")
                                 cancelAllActiveTools()
                                 val farewell = com.jarvis.assistant.conversation.ContinuousConversationManager.getFarewellResponse(userText)
-                                speakImmediateVoiceResponse(farewell) {
+                                speakImmediateVoiceResponse(farewell, forceRest = true) {
                                     minimizeToHomeScreen()
                                     enterStandby(announce = false)
                                 }
@@ -1087,6 +1242,7 @@ class JarvisConversationService : Service() {
                         }
 
                         override fun onInterrupted() {
+                            hasLiveResponseInCurrentTurn.set(true)
                             val hasHeadset = headsetAudioRouter?.isHeadsetConnected() == true
                             Log.w("JarvisService", "onInterrupted received from server (hasHeadset=$hasHeadset, state=${_conversationState.value})")
                             synchronized(voiceOutputLock) {
@@ -1136,6 +1292,7 @@ class JarvisConversationService : Service() {
                         }
 
                         override fun onTurnCompleted() {
+                            hasLiveResponseInCurrentTurn.set(true)
                             autoResumeAwaitingResponse = false
                             thinkingTimeoutJob?.cancel()
                             thinkingTimeoutJob = null
@@ -1167,10 +1324,16 @@ class JarvisConversationService : Service() {
                             consecutiveVoicedFrames = 0
                             totalVoicedFramesInCurrentUtterance = 0
                             if (_conversationState.value == ConversationState.THINKING && (audioPlayer == null || !audioPlayer!!.isPlaying())) {
-                                setConversationState(ConversationState.IDLE)
+                                val nextState = if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE
+                                stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "onTurnCompleted_noAudio", continueListening = _isSessionOn.value)
+                                setConversationState(nextState)
                             }
                             lastResponseTimedOut = false
                             updateNotification()
+                            val pendingTextReply = synchronized(currentTurnAssistantText) { currentTurnAssistantText.toString().trim() }
+                            if (activeChatTurnId != null && pendingTextReply.isNotBlank() && (audioPlayer == null || !audioPlayer!!.isPlaying())) {
+                                finalizeTurn()
+                            }
 
                             // Owner voice gating: if owner-only mode is active and speaker was not verified, ignore turn completely
                             val hasActualSpeechInThisTurn = hasSpeechInCurrentUtterance || currentTurnUserText.isNotEmpty()
@@ -1464,6 +1627,9 @@ class JarvisConversationService : Service() {
                         }
 
                         override fun onToolCall(callId: String, name: String, args: JSONObject) {
+                            hasLiveResponseInCurrentTurn.set(true)
+                            thinkingTimeoutJob?.cancel()
+                            thinkingTimeoutJob = null
                             val isLeaseActive = (System.currentTimeMillis() - lastOwnerVerifiedTimestamp) < 120_000L
                             val hasNoIncomingSpeech = !hasSpeechInCurrentUtterance && currentTurnUserText.isEmpty()
                             val isOwnerVerifiedOrAutonomous = isCurrentTurnOwnerVoiceVerified || isLeaseActive || hasNoIncomingSpeech || isAutonomousTaskRunning
@@ -1575,10 +1741,7 @@ class JarvisConversationService : Service() {
                         if (!hasSpeechInCurrentUtterance) {
                             stateMachine?.onUserSpeechStart("VAD_START")
                             utteranceStartTime = now
-                            currentTurnUserText.clear()
-                            currentTurnAssistantText.clear()
-                            _liveUserTranscript.value = ""
-                            _liveAssistantResponse.value = ""
+                            beginTrackedTurn()
                             hasExecutedCommandInCurrentTurn = false
                             totalVoicedFramesInCurrentUtterance = 0
                             liveWebSocket?.sendActivityStart()
@@ -1634,7 +1797,7 @@ class JarvisConversationService : Service() {
                     val adaptiveThreshold = com.jarvis.assistant.audio.realtime.EndOfTurnDetector.getAdaptiveSilenceThreshold(currentText, speechDuration)
 
                     if (hasSpeechInCurrentUtterance && silentDuration < adaptiveThreshold) {
-                        // Keep buffering inter-word pauses so Vosk receives natural continuous audio
+                        // Keep buffering inter-word pauses so Vosk & audio fallback receive continuous speech
                         synchronized(currentUtteranceAudioStream) {
                             if (currentUtteranceAudioStream.size() < 480000) {
                                 currentUtteranceAudioStream.write(chunk)
@@ -1646,12 +1809,13 @@ class JarvisConversationService : Service() {
                         _audioLevel.value = amplitude
                         _audioFrequency.value = frequencyData
 
-                        // Adaptive conversational pause reached (300ms for short tokens, 850ms for open clauses)
-                        if (silentDuration >= adaptiveThreshold) {
+                        // Adaptive conversational pause reached
+                        if (silentDuration >= adaptiveThreshold &&
+                            (hasSpeechInCurrentUtterance || totalVoicedFramesInCurrentUtterance > 0 || currentTurnUserText.isNotEmpty())
+                        ) {
                             if (preferences.isOwnerVoiceEnabled && preferences.hasOwnerVoiceProfile()) {
                                 val isLeaseActive = (now - lastOwnerVerifiedTimestamp) < 120_000L
                                 if (isLeaseActive) {
-                                    // Ultra-low latency: Active owner lease immediately confirms turn with 0ms delay
                                     lastOwnerVerifiedTimestamp = now
                                     isCurrentTurnOwnerVoiceVerified = true
                                     processPendingToolCalls(verified = true)
@@ -1722,128 +1886,16 @@ class JarvisConversationService : Service() {
                                         )
                                     }
 
-                                    // Offline / local speech transcription on captured audio bytes
+                                    // Snapshot audio & reset capture state on audio thread immediately so AudioRecord never stalls
                                     val capturedAudio = synchronized(currentUtteranceAudioStream) { currentUtteranceAudioStream.toByteArray() }
-                                    if (currentTurnUserText.isBlank() && capturedAudio.isNotEmpty()) {
-                                        val offlineTranscript = com.jarvis.assistant.audio.VoskModelManager.transcribe(capturedAudio)
-                                        if (offlineTranscript.isNotBlank()) {
-                                            currentTurnUserText.append(offlineTranscript)
-                                            _liveUserTranscript.value = offlineTranscript
-                                            Log.i("ZaraAssistant", "SPEECH_RECOGNITION: Offline transcribed: '$offlineTranscript'")
-                                        }
-                                    }
-
-                                    // Reset utterance capture state now so end-of-speech does not re-trigger on every silence frame
                                     hasSpeechInCurrentUtterance = false
                                     consecutiveVoicedFrames = 0
                                     totalVoicedFramesInCurrentUtterance = 0
                                     synchronized(currentUtteranceAudioStream) { currentUtteranceAudioStream.reset() }
 
-                                    val userQuery = currentTurnUserText.toString().trim()
-                                    val handledLocally = if (userQuery.isNotBlank()) {
-                                        _liveUserTranscript.value = userQuery
-                                        com.jarvis.assistant.orchestrator.ZaraAIOrchestrator.getInstance(this@JarvisConversationService)
-                                            .processVoiceUtterance(userQuery) { vocalFeedback ->
-                                                speakImmediateVoiceResponse(vocalFeedback, forceRest = true) {
-                                                    val nextState = if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE
-                                                    setConversationState(nextState)
-                                                    com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, nextState)
-                                                }
-                                            }
-                                    } else {
-                                        false
-                                    }
-
-                                    if (handledLocally) {
-                                        Log.i("ZaraAssistant", "COMMAND_EXECUTED: Handled locally by ZaraAIOrchestrator: '$userQuery'")
-                                        liveWebSocket?.abortTurn()
-                                        currentTurnAssistantText.clear()
-                                        currentTurnUserText.clear()
-                                        hasSignalledUtteranceEnd = false
-                                        val nextState = if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE
-                                        setConversationState(nextState)
-                                        com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, nextState)
-                                    } else {
-                                        // Generative AI Turn: Stream audio to Gemini Live (works for Tamil, Tanglish, & English even when Vosk is blank)
-                                        stateMachine?.onProcessingStart(stateMachine?.currentTurnId ?: 0L, "GENERATIVE_AI_TURN")
-                                        setConversationState(ConversationState.THINKING, "Awaiting Gemini Response")
-                                        com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, ConversationState.THINKING)
-                                        com.jarvis.assistant.audio.diagnostics.VoicePipelineDiagnostics.markStage(
-                                            com.jarvis.assistant.audio.diagnostics.VoicePipelineDiagnostics.PipelineStage.MODEL_REQUEST_START,
-                                            "Set state to THINKING, awaiting Gemini response"
-                                        )
-                                        thinkingTimeoutJob?.cancel()
-                                        thinkingTimeoutJob = serviceScope.launch {
-                                            delay(6000)
-                                            if (_conversationState.value == ConversationState.THINKING &&
-                                                (audioPlayer == null || !audioPlayer!!.isPlaying()) &&
-                                                !hasLiveAudioInCurrentTurn
-                                            ) {
-                                                val effectiveQuery = currentTurnUserText.toString().trim().ifBlank { userQuery }
-                                                Log.i("JarvisService", "Gemini Live silent or delayed. Executing GeminiRestClient fallback for: '$effectiveQuery'")
-
-                                                val app = application as? JarvisApp
-                                                val apiKey = app?.preferences?.apiKey?.trim().orEmpty()
-                                                val sysPrompt = generateCurrentSystemPrompt()
-
-                                                if (apiKey.isNotBlank() && effectiveQuery.isNotBlank()) {
-                                                    liveWebSocket?.abortTurn()
-                                                    val restResult = com.jarvis.assistant.network.GeminiRestClient.generateContent(
-                                                        apiKey = apiKey,
-                                                        prompt = effectiveQuery,
-                                                        systemInstruction = sysPrompt
-                                                    )
-
-                                                    if (restResult.isSuccess) {
-                                                        val reply = restResult.getOrNull().orEmpty()
-                                                        Log.i("JarvisService", "GeminiRestClient fallback succeeded: '${reply.take(50)}...'")
-                                                        currentTurnAssistantText.clear()
-                                                        currentTurnAssistantText.append(reply)
-                                                        _liveAssistantResponse.value = reply
-
-                                                        app?.chatRepository?.addTurn(
-                                                            userText = effectiveQuery,
-                                                            jarvisText = reply
-                                                        )
-
-                                                        setConversationState(ConversationState.SPEAKING, "REST_FALLBACK_SPEAKING")
-                                                        com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, ConversationState.SPEAKING)
-                                                        speakImmediateVoiceResponse(reply, forceRest = true) {
-                                                            if (_isSessionOn.value) {
-                                                                stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "REST_FALLBACK_DONE", continueListening = true)
-                                                                setConversationState(ConversationState.LISTENING, "REST_FALLBACK_DONE")
-                                                            } else {
-                                                                stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "REST_FALLBACK_DONE", continueListening = false)
-                                                                setConversationState(ConversationState.IDLE, "REST_FALLBACK_DONE")
-                                                            }
-                                                            currentTurnAssistantText.clear()
-                                                            currentTurnUserText.clear()
-                                                            _liveUserTranscript.value = ""
-                                                            _liveAssistantResponse.value = ""
-                                                            hasSpeechInCurrentUtterance = false
-                                                            hasSignalledUtteranceEnd = false
-                                                            synchronized(currentUtteranceAudioStream) { currentUtteranceAudioStream.reset() }
-                                                        }
-                                                        return@launch
-                                                    }
-                                                }
-
-                                                // Restore LISTENING cleanly if network down or audio wasn't transcribed
-                                                Log.i("JarvisService", "Response timeout; maintaining active continuous listening")
-                                                setConversationState(ConversationState.LISTENING, "TIMEOUT_RESUME_LISTENING")
-                                                com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, ConversationState.LISTENING)
-                                                lastResponseTimedOut = true
-                                                updateNotification()
-                                                if (effectiveQuery.isNotBlank()) {
-                                                    val errorMsg = "I'm unable to connect to the internet right now. Please check your network connection."
-                                                    speakImmediateVoiceResponse(errorMsg, forceRest = true) {
-                                                        setConversationState(ConversationState.LISTENING)
-                                                        com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, ConversationState.LISTENING)
-                                                    }
-                                                    serviceScope.launch { _events.emit(errorMsg) }
-                                                }
-                                            }
-                                        }
+                                    val turnSeq = activeTurnSequence.get()
+                                    serviceScope.launch(Dispatchers.Default) {
+                                        processCompletedUserUtterance(capturedAudio, turnSeq)
                                     }
                                 }
                             } else {
@@ -1866,6 +1918,175 @@ class JarvisConversationService : Service() {
         }.apply {
             setMuted(preferences.isMicMuted)
             start(serviceScope)
+        }
+    }
+
+    private suspend fun processCompletedUserUtterance(capturedAudio: ByteArray, turnSeq: Long) {
+        if (!_isSessionOn.value || activeTurnSequence.get() != turnSeq) return
+
+        // If Gemini Live already started answering before client silence elapsed, do not double-trigger REST or reset state
+        if (hasLiveResponseInCurrentTurn.get()) {
+            Log.d("JarvisService", "Live response already active for turn #$turnSeq; skipping fallback setup")
+            return
+        }
+
+        // Offline / local speech transcription on captured audio bytes (off the AudioRecord thread)
+        if (currentTurnUserText.isBlank() && capturedAudio.size >= 3200) {
+            val offlineTranscript = com.jarvis.assistant.audio.VoskModelManager.transcribe(capturedAudio)
+            if (offlineTranscript.isNotBlank() && currentTurnUserText.isBlank()) {
+                currentTurnUserText.append(offlineTranscript)
+                _liveUserTranscript.value = offlineTranscript
+                Log.i("ZaraAssistant", "SPEECH_RECOGNITION: Offline transcribed: '$offlineTranscript'")
+            }
+        }
+
+        val userQuery = currentTurnUserText.toString().trim()
+        val handledLocally = if (userQuery.isNotBlank()) {
+            _liveUserTranscript.value = userQuery
+            com.jarvis.assistant.orchestrator.ZaraAIOrchestrator.getInstance(this@JarvisConversationService)
+                .processVoiceUtterance(userQuery) { vocalFeedback ->
+                    speakImmediateVoiceResponse(vocalFeedback, forceRest = true) {
+                        val nextState = if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE
+                        stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "ORCHESTRATOR_DONE", continueListening = _isSessionOn.value)
+                        setConversationState(nextState)
+                        com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, nextState)
+                    }
+                }
+        } else {
+            false
+        }
+
+        if (handledLocally) {
+            Log.i("ZaraAssistant", "COMMAND_EXECUTED: Handled locally by ZaraAIOrchestrator: '$userQuery'")
+            liveWebSocket?.abortTurn()
+            currentTurnAssistantText.clear()
+            currentTurnUserText.clear()
+            hasSignalledUtteranceEnd = false
+            val nextState = if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE
+            stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "ORCHESTRATOR_LOCAL", continueListening = _isSessionOn.value)
+            setConversationState(nextState)
+            com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, nextState)
+            return
+        }
+
+        // Generative AI Turn: Stream audio to Gemini Live (fallback to Gemini REST text OR audio if Live doesn't answer)
+        if (hasLiveResponseInCurrentTurn.get()) return
+        stateMachine?.onProcessingStart(stateMachine?.currentTurnId ?: 0L, "GENERATIVE_AI_TURN")
+        setConversationState(ConversationState.THINKING, "Awaiting Gemini Response")
+        com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, ConversationState.THINKING)
+        com.jarvis.assistant.audio.diagnostics.VoicePipelineDiagnostics.markStage(
+            com.jarvis.assistant.audio.diagnostics.VoicePipelineDiagnostics.PipelineStage.MODEL_REQUEST_START,
+            "Set state to THINKING, awaiting Gemini response"
+        )
+
+        val waitBeforeRestFallbackMs = if (liveWebSocket?.isSessionReady() == true) 4500L else 1500L
+        thinkingTimeoutJob?.cancel()
+        thinkingTimeoutJob = serviceScope.launch {
+            delay(waitBeforeRestFallbackMs)
+            if (_isSessionOn.value &&
+                activeTurnSequence.get() == turnSeq &&
+                !hasLiveResponseInCurrentTurn.get() &&
+                audioPlayer?.isPlaying() != true
+            ) {
+                val effectiveQuery = currentTurnUserText.toString().trim().ifBlank { userQuery }
+                Log.i("JarvisService", "Gemini Live silent/offline (${waitBeforeRestFallbackMs}ms). Executing REST fallback (query='${effectiveQuery.take(40)}', audioBytes=${capturedAudio.size})")
+
+                val app = application as? JarvisApp
+                val apiKey = app?.preferences?.apiKey?.trim().orEmpty()
+                val model = app?.preferences?.aiModel ?: "gemini-3.8-flash"
+                val sysPrompt = generateCurrentSystemPrompt()
+
+                if (apiKey.isBlank()) {
+                    _liveError.value = JarvisLiveError(
+                        title = "API KEY MISSING",
+                        message = "No Gemini API Key configured. Please enter your API Key in Settings to talk with Zara.",
+                        errorCode = "API_KEY_MISSING",
+                        actionText = "OPEN SETTINGS"
+                    )
+                    stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "REST_NO_KEY", continueListening = true)
+                    setConversationState(ConversationState.LISTENING, "REST_NO_KEY")
+                    return@launch
+                }
+
+                val history = app?.chatRepository?.turns?.value?.takeLast(6)?.map { it.userTranscript to it.jarvisResponse }.orEmpty()
+                val restResult = when {
+                    effectiveQuery.isNotBlank() -> {
+                        liveWebSocket?.abortTurn()
+                        com.jarvis.assistant.network.GeminiRestClient.generateContent(
+                            apiKey = apiKey,
+                            prompt = effectiveQuery,
+                            systemInstruction = sysPrompt,
+                            model = model,
+                            history = history
+                        )
+                    }
+                    capturedAudio.size >= 1600 -> {
+                        liveWebSocket?.abortTurn()
+                        com.jarvis.assistant.network.GeminiRestClient.generateContentFromAudio(
+                            apiKey = apiKey,
+                            pcm16kAudio = capturedAudio,
+                            systemInstruction = sysPrompt,
+                            model = model
+                        )
+                    }
+                    else -> null
+                }
+
+                if (restResult != null && restResult.isSuccess) {
+                    val reply = restResult.getOrNull().orEmpty().trim()
+                    if (reply.isNotBlank()) {
+                        Log.i("JarvisService", "REST fallback succeeded: '${reply.take(60)}...'")
+                        hasLiveResponseInCurrentTurn.set(true)
+                        currentTurnAssistantText.clear()
+                        currentTurnAssistantText.append(reply)
+                        _liveAssistantResponse.value = reply
+
+                        val displayUser = effectiveQuery.ifBlank { "(Voice message)" }
+                        app?.chatRepository?.addTurn(userText = displayUser, jarvisText = reply)
+                        app?.memoryManager?.addShortTermTurn(userText = displayUser, jarvisText = reply)
+
+                        setConversationState(ConversationState.SPEAKING, "REST_FALLBACK_SPEAKING")
+                        com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, ConversationState.SPEAKING)
+                        speakImmediateVoiceResponse(reply, forceRest = true) {
+                            if (_isSessionOn.value) {
+                                stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "REST_FALLBACK_DONE", continueListening = true)
+                                setConversationState(ConversationState.LISTENING, "REST_FALLBACK_DONE")
+                            } else {
+                                stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "REST_FALLBACK_DONE", continueListening = false)
+                                setConversationState(ConversationState.IDLE, "REST_FALLBACK_DONE")
+                            }
+                            currentTurnAssistantText.clear()
+                            currentTurnUserText.clear()
+                            _liveUserTranscript.value = ""
+                            _liveAssistantResponse.value = ""
+                            hasSpeechInCurrentUtterance = false
+                            hasSignalledUtteranceEnd = false
+                            synchronized(currentUtteranceAudioStream) { currentUtteranceAudioStream.reset() }
+                        }
+                        return@launch
+                    }
+                }
+
+                // REST also failed or no usable speech captured
+                val errDetail = restResult?.exceptionOrNull()?.message.orEmpty()
+                Log.w("JarvisService", "Voice turn timed out without response (err=$errDetail); recovering LISTENING")
+                stateMachine?.onPlaybackFinish(stateMachine?.currentTurnId ?: 0L, "TIMEOUT_RESUME_LISTENING", continueListening = _isSessionOn.value)
+                setConversationState(if (_isSessionOn.value) ConversationState.LISTENING else ConversationState.IDLE, "TIMEOUT_RESUME_LISTENING")
+                com.jarvis.assistant.island.OriginIslandController.updateVoiceState(this@JarvisConversationService, ConversationState.LISTENING)
+                lastResponseTimedOut = true
+                updateNotification()
+
+                if (errDetail.contains("401") || errDetail.contains("403") || errDetail.contains("API_KEY_INVALID", ignoreCase = true)) {
+                    _liveError.value = JarvisLiveError(
+                        title = "API KEY INVALID",
+                        message = "Google rejected your Gemini API key. Verify it in Settings → API & Connection.",
+                        errorCode = "API_KEY_INVALID",
+                        actionText = "OPEN SETTINGS"
+                    )
+                } else if (restResult != null) {
+                    serviceScope.launch { _events.emit("Connection issue: please check internet or API settings.") }
+                }
+            }
         }
     }
 
@@ -2260,6 +2481,7 @@ class JarvisConversationService : Service() {
                             result.put("requires_confirmation", true)
                             result.put("spoken_prompt", staging.spokenPrompt)
                             result.put("message", staging.spokenPrompt)
+                            liveWebSocket?.sendToolResponse(callId, name, result)
                             return@withTimeout
                         }
 
@@ -2624,10 +2846,15 @@ class JarvisConversationService : Service() {
                     }
 
                     "inspect_screen" -> {
+                        val includeOcr = args.optBoolean("include_ocr", false)
                         val orchestrator = com.jarvis.assistant.vision.VisualTaskOrchestrator.getInstance()
                         val summary = orchestrator.inspectScreen(waitForContent = true)
                         result.put("success", true)
                         result.put("screen_summary", summary)
+                        if (includeOcr) {
+                            val ocrCtx = com.jarvis.assistant.screen.ZaraScreenContext.getScreenContextJson(true)
+                            result.put("screen_context_ocr", ocrCtx)
+                        }
                         result.put("message", "Screen inspected successfully.")
                     }
 
@@ -2770,6 +2997,7 @@ class JarvisConversationService : Service() {
                                 if (com.jarvis.assistant.security.IntelligentConfirmationManager.isRecentlyExecuted("NOTIFICATION_REPLY", target.sender, messageBody)) {
                                     result.put("success", true)
                                     result.put("message", "Reply already sent.")
+                                    liveWebSocket?.sendToolResponse(callId, name, result)
                                     return@withTimeout
                                 }
 
@@ -2794,6 +3022,7 @@ class JarvisConversationService : Service() {
                                             com.jarvis.assistant.island.OriginIslandController.startListening(this@JarvisConversationService)
                                         }
                                     }
+                                    liveWebSocket?.sendToolResponse(callId, name, result)
                                     return@withTimeout
                                 }
 
@@ -2924,7 +3153,13 @@ class JarvisConversationService : Service() {
                     }
                 }
 
-                            liveWebSocket?.sendToolResponse(callId, name, result)
+                            val sentResult = try {
+                                liveWebSocket?.sendToolResponse(callId, name, result)
+                                true
+                            } catch (_: Exception) {
+                                false
+                            }
+                            if (!sentResult) liveWebSocket?.releasePendingToolCall(callId.ifBlank { name })
                         }
                     } catch (e: TimeoutCancellationException) {
                         Log.e("JarvisService", "Tool call '$name' (callId=$callId) timed out after 25 seconds.")
@@ -2935,6 +3170,7 @@ class JarvisConversationService : Service() {
                         liveWebSocket?.sendToolResponse(callId, name, timeoutResult)
                     } catch (e: CancellationException) {
                         Log.i("JarvisService", "Tool call '$name' (callId=$callId) was cancelled.")
+                        liveWebSocket?.releasePendingToolCall(callId.ifBlank { name })
                         throw e
                     } catch (e: Exception) {
                         Log.e("JarvisService", "Tool call '$name' execution failed: ${e.message}", e)
@@ -3416,16 +3652,23 @@ class JarvisConversationService : Service() {
             val isOwnerCheckPassed = !preferences.isOwnerVoiceEnabled || !preferences.hasOwnerVoiceProfile() || isCurrentTurnOwnerVoiceVerified
             if (isOwnerCheckPassed) {
                 val finalUserText = if (query.isNotBlank()) query else "Voice message"
-                app.chatRepository.addTurn(
-                    userText = finalUserText,
-                    jarvisText = reply
-                )
+                val pendingChatId = activeChatTurnId
+                if (pendingChatId != null) {
+                    app.chatRepository.updateTurnResponse(pendingChatId, reply, finalUserText)
+                    activeChatTurnId = null
+                } else {
+                    app.chatRepository.addTurn(
+                        userText = finalUserText,
+                        jarvisText = reply
+                    )
+                }
                 app.memoryManager.addShortTermTurn(
                     userText = finalUserText,
                     jarvisText = reply
                 )
             }
         }
+        activeChatTurnId = null
         currentTurnAssistantText.clear()
         currentTurnUserText.clear()
         _liveUserTranscript.value = ""

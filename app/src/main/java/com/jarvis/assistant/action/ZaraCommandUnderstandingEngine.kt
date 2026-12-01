@@ -79,8 +79,8 @@ object ZaraCommandUnderstandingEngine {
     }
 
     private fun parseCallIntent(clean: String, lower: String): ParsedCommand? {
-        val isCall = lower.contains("call") || lower.contains("dial") || lower.contains("phone") ||
-                lower.contains("அழை") || lower.contains("பேசு") || lower.contains("கூப்பிடு")
+        val isCall = lower.contains("call") || lower.contains("dial") || lower.contains("phone pannu") ||
+                lower.contains("அழை") || lower.contains("கூப்பிடு")
         if (!isCall) return null
 
         // Avoid false positive on "missed call", "call reminder", "whatsapp call"
@@ -346,7 +346,8 @@ object ZaraCommandUnderstandingEngine {
     }
 
     private fun parseAppIntent(clean: String, lower: String): ParsedCommand? {
-        val isOpen = lower.contains("open") || lower.contains("launch") || lower.contains("திற") || lower.contains("போ")
+        val isOpen = Regex("(?<![\\p{L}\\p{N}])(?:open|launch)(?![\\p{L}\\p{N}])").containsMatchIn(lower) ||
+                lower.contains("திற") || lower.contains("ஓபன்")
         if (!isOpen) return null
 
         val candidate = clean.replace(Regex("(?i)\\b(open|launch|pannu|thira|app|the|please|zara)\\b"), "").trim()

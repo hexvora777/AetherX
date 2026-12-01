@@ -97,10 +97,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.9.1
-          name: "Zara AI Assistant v5.9.1 — Zara Branding & Voice Response Fix"
+          tag_name: v5.9.2
+          name: "Zara AI Assistant v5.9.2 — Complete Voice, Live WebSocket & Chat Fix"
           body: |
-            ### Zara AI Assistant v5.9.1 (Release Build 591)
+            ### Zara AI Assistant v5.9.2 (Release Build 592)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English

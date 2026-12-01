@@ -250,10 +250,11 @@ class ZaraConversationStateMachine(
             }
         }
 
-        // Rule: PROCESSING cannot transition to LISTENING unless cancelled or timed out
+        // Rule: PROCESSING cannot transition to LISTENING unless cancelled, finished, or timed out
         if (currentState == ConversationState.PROCESSING && targetState == ConversationState.LISTENING) {
             val isAuthorizedExit = event.eventType == EventType.USER_SPEECH_START ||
                     event.eventType == EventType.TIMEOUT_OCCURRED ||
+                    event.eventType == EventType.PLAYBACK_FINISH ||
                     event.eventType == EventType.BARGE_IN_CONFIRMED ||
                     event.eventType == EventType.SESSION_STOP
             if (!isAuthorizedExit) {

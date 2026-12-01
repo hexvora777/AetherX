@@ -29,6 +29,9 @@ class ChatFragment : Fragment() {
             binding.etMessageInput.setText(text)
             binding.etMessageInput.setSelection(text.length)
             binding.etMessageInput.requestFocus()
+        },
+        onPlayAssistantMessage = { responseText ->
+            JarvisConversationService.speakTextAloud(responseText)
         }
     )
 
@@ -104,10 +107,6 @@ class ChatFragment : Fragment() {
     private fun sendMessage() {
         val text = binding.etMessageInput.text?.toString()?.trim() ?: ""
         if (text.isBlank()) return
-
-        if (!JarvisConversationService.isSessionOn.value) {
-            (activity as? MainActivity)?.handleMicOrOrbClick()
-        }
 
         JarvisConversationService.sendTextMessage(text)
         binding.etMessageInput.text?.clear()

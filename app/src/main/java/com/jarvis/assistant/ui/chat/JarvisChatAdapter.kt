@@ -14,7 +14,8 @@ import com.jarvis.assistant.data.model.ChatTurn
 import com.jarvis.assistant.databinding.ItemNairaChatMessageBinding
 
 class JarvisChatAdapter(
-    private val onEditUserMessage: ((String) -> Unit)? = null
+    private val onEditUserMessage: ((String) -> Unit)? = null,
+    private val onPlayAssistantMessage: ((String) -> Unit)? = null
 ) : ListAdapter<ChatTurn, JarvisChatAdapter.MessageViewHolder>(DiffCallback) {
 
     companion object DiffCallback : DiffUtil.ItemCallback<ChatTurn>() {
@@ -68,7 +69,11 @@ class JarvisChatAdapter(
                 }
 
                 binding.btnAssistantPlay.setOnClickListener {
-                    Toast.makeText(context, "Playing response...", Toast.LENGTH_SHORT).show()
+                    if (onPlayAssistantMessage != null) {
+                        onPlayAssistantMessage.invoke(turn.jarvisResponse)
+                    } else {
+                        Toast.makeText(context, "Playing response...", Toast.LENGTH_SHORT).show()
+                    }
                 }
             } else {
                 binding.layoutAssistantContainer.visibility = View.GONE
