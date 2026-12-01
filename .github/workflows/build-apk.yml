@@ -71,9 +71,6 @@ jobs:
           print('All official ZARA AI logo and launcher assets verified successfully!')
           "
 
-      - name: Run Branding Verification Unit Tests
-        run: ./gradlew testDebugUnitTest --tests "com.jarvis.assistant.util.ZaraLogoProviderTest" --stacktrace --no-daemon
-
       - name: Build Debug & Release APKs
         run: |
           ./gradlew assembleDebug --stacktrace --no-daemon
@@ -84,6 +81,18 @@ jobs:
           mkdir -p artifacts
           cp app/build/outputs/apk/release/*.apk artifacts/Zara-release.apk
           cp app/build/outputs/apk/debug/*.apk artifacts/Zara-debug.apk
+
+      - name: Verify Packaged Branding in Built APKs
+        run: |
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -n 1)
+          echo "Using aapt2: $AAPT2"
+          "$AAPT2" dump badging artifacts/Zara-release.apk | grep -E "package:|application:|launchable-activity:|application-icon"
+          "$AAPT2" dump xmltree artifacts/Zara-release.apk --file AndroidManifest.xml | grep -E "android.app.shortcuts|theme|icon|roundIcon" | head -n 20
+          RES_DUMP=$("$AAPT2" dump resources artifacts/Zara-release.apk)
+          for res in ic_zara_logo ic_zara_app_icon ic_zara_splash ic_zara_monochrome bg_zara_splash zara_master_logo ic_launcher_foreground shortcuts Theme.Zara.Splash; do
+            echo "$RES_DUMP" | grep -q "$res" || { echo "Missing compiled resource: $res"; exit 1; }
+          done
+          echo "Verified all compiled branding resources inside Zara-release.apk!"
 
       - name: Upload Zara Release Artifact
         uses: actions/upload-artifact@v4
