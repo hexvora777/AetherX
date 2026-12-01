@@ -18,20 +18,25 @@ import com.jarvis.assistant.R
 object ZaraLogoProvider {
     private const val TAG = "ZaraLogoProvider"
 
-    @DrawableRes
-    const val MASTER_LOGO_RES_ID: Int = R.drawable.zara_master_logo
+    @get:DrawableRes
+    val MASTER_LOGO_RES_ID: Int
+        get() = R.drawable.zara_master_logo
 
-    @DrawableRes
-    const val LOGO_RES_ID: Int = R.drawable.ic_zara_logo
+    @get:DrawableRes
+    val LOGO_RES_ID: Int
+        get() = R.drawable.ic_zara_logo
 
-    @DrawableRes
-    const val APP_ICON_RES_ID: Int = R.drawable.ic_zara_app_icon
+    @get:DrawableRes
+    val APP_ICON_RES_ID: Int
+        get() = R.drawable.ic_zara_app_icon
 
-    @DrawableRes
-    const val SPLASH_ICON_RES_ID: Int = R.drawable.ic_zara_splash
+    @get:DrawableRes
+    val SPLASH_ICON_RES_ID: Int
+        get() = R.drawable.ic_zara_splash
 
-    @DrawableRes
-    const val MONOCHROME_ICON_RES_ID: Int = R.drawable.ic_zara_monochrome
+    @get:DrawableRes
+    val MONOCHROME_ICON_RES_ID: Int
+        get() = R.drawable.ic_zara_monochrome
 
     @Volatile
     private var cachedLargeIcon: Bitmap? = null
