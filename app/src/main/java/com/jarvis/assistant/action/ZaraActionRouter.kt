@@ -76,7 +76,7 @@ object ZaraActionRouter {
 
             "set_torch", "set_flashlight", "torch", "flashlight" -> {
                 val enable = (args["enabled"] as? Boolean) ?: true
-                val execRes = ZaraActionExecutor.executeFlashlight(context, enable)
+                val execRes = ZaraActionExecutor.executeDeviceControl(context, "flashlight", enabled = enable, percentage = null)
                 return RouteResult(
                     tier = RoutingTier.TIER_1_SYSTEM_INTENT,
                     success = execRes.status == ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,
@@ -90,7 +90,7 @@ object ZaraActionRouter {
                 val hour = (args["hour"] as? Number)?.toInt() ?: 7
                 val min = (args["minute"] as? Number)?.toInt() ?: 0
                 val label = (args["label"] as? String) ?: "Zara Alarm"
-                val execRes = ZaraActionExecutor.executeSetAlarm(context, hour, min, label)
+                val execRes = ZaraActionExecutor.executeAlarm(context, "create", hour, min, label, 0)
                 return RouteResult(
                     tier = RoutingTier.TIER_1_SYSTEM_INTENT,
                     success = execRes.status == ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,
@@ -103,20 +103,19 @@ object ZaraActionRouter {
             "set_timer", "manage_timers" -> {
                 val seconds = (args["seconds"] as? Number)?.toInt() ?: 300
                 val label = (args["label"] as? String) ?: "Zara Timer"
-                val execRes = ZaraActionExecutor.executeSetTimer(context, seconds, label)
+                val ok = com.jarvis.assistant.organizer.TimerManager.startTimer(context, seconds, label)
                 return RouteResult(
                     tier = RoutingTier.TIER_1_SYSTEM_INTENT,
-                    success = execRes.status == ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,
-                    verified = execRes.isVerified,
-                    messageEnglish = execRes.messageEnglish,
-                    messageTamil = execRes.messageTamil
+                    success = ok,
+                    verified = ok,
+                    messageEnglish = if (ok) "Timer started for $seconds seconds." else "Failed to start timer.",
+                    messageTamil = if (ok) "$seconds வினாடிகளுக்கு டைமர் அமைக்கப்பட்டது." else "டைமரை அமைக்க முடியவில்லை."
                 )
             }
 
             "set_volume", "adjust_volume" -> {
-                val action = (args["action"] as? String) ?: "set"
-                val pct = (args["percentage"] as? Number)?.toInt()
-                val execRes = ZaraActionExecutor.executeVolume(context, action, pct)
+                val pct = (args["percentage"] as? Number)?.toInt() ?: 50
+                val execRes = ZaraActionExecutor.executeDeviceControl(context, "volume", enabled = null, percentage = pct)
                 return RouteResult(
                     tier = RoutingTier.TIER_1_SYSTEM_INTENT,
                     success = execRes.status == ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,
@@ -128,7 +127,7 @@ object ZaraActionRouter {
 
             "open_app", "launch_app" -> {
                 val appName = (args["app_name"] ?: args["appName"] ?: "").toString()
-                val execRes = ZaraActionExecutor.executeAppLaunch(context, appName)
+                val execRes = ZaraActionExecutor.executeOpenApp(context, appName)
                 return RouteResult(
                     tier = RoutingTier.TIER_1_SYSTEM_INTENT,
                     success = execRes.status == ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,
@@ -216,13 +215,15 @@ object ZaraActionRouter {
 
             "manage_maps", "open_maps", "navigate" -> {
                 val query = (args["query"] ?: args["destination"] ?: "").toString()
-                val execRes = ZaraActionExecutor.executeMaps(context, "navigate", query)
+                val mapsMgr = (context.applicationContext as? com.jarvis.assistant.JarvisApp)?.googleMapsManager
+                    ?: com.jarvis.assistant.automation.maps.GoogleMapsManager(context)
+                val ok = mapsMgr.navigateTo(query)
                 return RouteResult(
                     tier = RoutingTier.TIER_3_DEEP_LINK,
-                    success = execRes.status == ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,
-                    verified = execRes.isVerified,
-                    messageEnglish = execRes.messageEnglish,
-                    messageTamil = execRes.messageTamil
+                    success = ok,
+                    verified = ok,
+                    messageEnglish = if (ok) "Opening navigation to $query." else "Could not open Maps for $query.",
+                    messageTamil = if (ok) "$query-க்கு வழிசெலுத்தல் திறக்கப்படுகிறது." else "$query-க்கு Maps திறக்க முடியவில்லை."
                 )
             }
 
@@ -268,21 +269,23 @@ object ZaraActionRouter {
             "save_memory", "personal_memory" -> {
                 val key = (args["key"] as? String) ?: "note"
                 val value = (args["value"] as? String) ?: ""
-                val execRes = ZaraActionExecutor.executePersonalMemory(context, "save", key, value)
+                val fact = if (value.isNotBlank()) "$key: $value" else key
+                val memMgr = (context.applicationContext as? com.jarvis.assistant.JarvisApp)?.memoryManager
+                val msg = memMgr?.rememberFact(fact)
+                val ok = msg != null
                 return RouteResult(
                     tier = RoutingTier.TIER_4_CONNECTED_SERVICE,
-                    success = execRes.status == ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,
-                    verified = execRes.isVerified,
-                    messageEnglish = execRes.messageEnglish,
-                    messageTamil = execRes.messageTamil
+                    success = ok,
+                    verified = ok,
+                    messageEnglish = msg ?: "Memory service unavailable.",
+                    messageTamil = if (ok) "நினைவகத்தில் சேமிக்கப்பட்டது." else "நினைவகச் சேவை கிடைக்கவில்லை."
                 )
             }
 
             "manage_contacts" -> {
-                val action = (args["action"] as? String) ?: "save"
                 val name = (args["name"] as? String) ?: "Contact"
                 val phone = (args["phone_number"] as? String) ?: ""
-                val execRes = ZaraActionExecutor.executeSaveContact(context, name, phone)
+                val execRes = ZaraActionExecutor.executeSaveContact(context, name, phone, null)
                 return RouteResult(
                     tier = RoutingTier.TIER_4_CONNECTED_SERVICE,
                     success = execRes.status == ZaraCapabilityRegistry.ExecutionStatus.SUCCESS,

@@ -148,12 +148,13 @@ object ZaraAgent {
                         "open_app" -> {
                             val appName = step.parameters["app_name"] as? String ?: return false
                             val intent = context.packageManager.getLaunchIntentForPackage(appName)
-                                ?: com.jarvis.assistant.util.AppLauncher.getLaunchIntentForAppName(context, appName)
                             if (intent != null) {
                                 intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                 context.startActivity(intent)
                                 true
-                            } else false
+                            } else {
+                                com.jarvis.assistant.util.AppLauncher.launchApp(context, appName)
+                            }
                         }
                         else -> false
                     }
