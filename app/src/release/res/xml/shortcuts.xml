@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="zara_voice_assist"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_voice_short"
+        android:shortcutLongLabel="@string/shortcut_voice_long">
+        <intent
+            android:action="android.intent.action.ASSIST"
+            android:targetPackage="com.zara.assistant"
+            android:targetClass="com.jarvis.assistant.ui.home.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="zara_open_chat"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_chat_short"
+        android:shortcutLongLabel="@string/shortcut_chat_long">
+        <intent
+            android:action="com.jarvis.assistant.ACTION_OPEN_CHAT"
+            android:targetPackage="com.zara.assistant"
+            android:targetClass="com.jarvis.assistant.ui.home.MainActivity" />
+    </shortcut>
+</shortcuts>

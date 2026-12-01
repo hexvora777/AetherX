@@ -87,6 +87,7 @@ class UpdatesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivUpdatesLogo)
     }
 
     override fun onResume() {

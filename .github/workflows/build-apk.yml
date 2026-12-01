@@ -27,48 +27,52 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Generate App Launcher Icons from Master Logo
+      - name: Verify Official ZARA AI Logo & Launcher Assets
         run: |
           pip install Pillow
           python3 -c "
           import os
           from PIL import Image
 
-          src = 'app/src/main/res/drawable/zara_master_logo.png'
-          if not os.path.exists(src):
-              print('Source logo not found!')
-              exit(0)
-
-          img = Image.open(src).convert('RGBA')
-          img.save('app/src/main/res/drawable/zara_master_logo.png', 'PNG')
-          img.save('app/src/main/res/drawable/ic_zara_logo.png', 'PNG')
-
-          densities = {
-              'mipmap-mdpi': (48, 48, 108, 108),
-              'mipmap-hdpi': (72, 72, 162, 162),
-              'mipmap-xhdpi': (96, 96, 216, 216),
-              'mipmap-xxhdpi': (144, 144, 324, 324),
-              'mipmap-xxxhdpi': (192, 192, 432, 432),
+          expected = {
+              'app/src/main/res/drawable-nodpi/zara_master_logo.png': (1254, 1254),
+              'app/src/main/res/drawable-nodpi/ic_zara_app_icon.png': (1024, 1024),
+              'app/src/main/res/drawable-nodpi/ic_zara_logo.png': (512, 512),
+              'app/src/main/res/drawable-nodpi/ic_zara_splash.png': (512, 512),
+              'app/src/main/res/mipmap-mdpi/ic_launcher.png': (48, 48),
+              'app/src/main/res/mipmap-hdpi/ic_launcher.png': (72, 72),
+              'app/src/main/res/mipmap-xhdpi/ic_launcher.png': (96, 96),
+              'app/src/main/res/mipmap-xxhdpi/ic_launcher.png': (144, 144),
+              'app/src/main/res/mipmap-xxxhdpi/ic_launcher.png': (192, 192),
+              'app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png': (108, 108),
+              'app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png': (162, 162),
+              'app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png': (216, 216),
+              'app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png': (324, 324),
+              'app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png': (432, 432),
+              'app/src/main/res/mipmap-mdpi/ic_launcher_round.png': (48, 48),
+              'app/src/main/res/mipmap-hdpi/ic_launcher_round.png': (72, 72),
+              'app/src/main/res/mipmap-xhdpi/ic_launcher_round.png': (96, 96),
+              'app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png': (144, 144),
+              'app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png': (192, 192),
           }
-
-          for folder, (w, h, fw, fh) in densities.items():
-              target_dir = os.path.join('app/src/main/res', folder)
-              os.makedirs(target_dir, exist_ok=True)
-              
-              icon = img.resize((w, h), Image.Resampling.LANCZOS)
-              icon.save(os.path.join(target_dir, 'ic_launcher.png'), 'PNG')
-              icon.save(os.path.join(target_dir, 'ic_launcher_round.png'), 'PNG')
-              
-              fg_canvas = Image.new('RGBA', (fw, fh), (0, 0, 0, 0))
-              fg_w, fg_h = int(fw * 0.78), int(fh * 0.78)
-              resized = img.resize((fg_w, fg_h), Image.Resampling.LANCZOS)
-              offset_x = (fw - fg_w) // 2
-              offset_y = (fh - fg_h) // 2
-              fg_canvas.paste(resized, (offset_x, offset_y), resized)
-              fg_canvas.save(os.path.join(target_dir, 'ic_launcher_foreground.png'), 'PNG')
-
-          print('Launcher icons and drawables generated successfully across all densities!')
+          for path, size in expected.items():
+              assert os.path.exists(path), f'Missing branding asset: {path}'
+              with Image.open(path) as im:
+                  assert im.format == 'PNG', f'Expected PNG for {path}, got {im.format}'
+                  assert im.size == size, f'Expected {size} for {path}, got {im.size}'
+          for xml_path in [
+              'app/src/main/res/drawable/ic_zara_monochrome.xml',
+              'app/src/main/res/drawable/bg_zara_splash.xml',
+              'app/src/main/res/values-v31/themes.xml',
+              'app/src/release/res/xml/shortcuts.xml',
+              'app/src/debug/res/xml/shortcuts.xml',
+          ]:
+              assert os.path.exists(xml_path), f'Missing branding XML: {xml_path}'
+          print('All official ZARA AI logo and launcher assets verified successfully!')
           "
+
+      - name: Run Branding Verification Unit Tests
+        run: ./gradlew testDebugUnitTest --tests "com.jarvis.assistant.util.ZaraLogoProviderTest" --stacktrace --no-daemon
 
       - name: Build Debug & Release APKs
         run: |
@@ -97,10 +101,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.9.4
-          name: "Zara AI Assistant v5.9.4 — Fix Telecom READ_PHONE_STATE SecurityException"
+          tag_name: v5.9.5
+          name: "Zara AI Assistant v5.9.5 — Official ZARA AI Logo Integration"
           body: |
-            ### Zara AI Assistant v5.9.4 (Release Build 594)
+            ### Zara AI Assistant v5.9.5 (Release Build 595)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English

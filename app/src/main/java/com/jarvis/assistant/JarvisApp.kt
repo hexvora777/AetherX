@@ -114,6 +114,7 @@ class JarvisApp : Application() {
                 } catch (t: Throwable) {
                     android.util.Log.w("JarvisApp", "Theme apply error: ${t.message}")
                 }
+                com.jarvis.assistant.util.ZaraLogoProvider.applyRecentAppsBranding(activity)
             }
             override fun onActivityStarted(activity: android.app.Activity) {
                 startedActivities++

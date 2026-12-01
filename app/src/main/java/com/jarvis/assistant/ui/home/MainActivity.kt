@@ -143,6 +143,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         com.jarvis.assistant.util.ThemeManager.applyTheme(this)
+        com.jarvis.assistant.util.ZaraLogoProvider.applyRecentAppsBranding(this)
         val prefs = com.jarvis.assistant.JarvisApp.instance.preferences
         appliedThemeKey = prefs.appTheme
         appliedCustomHex = prefs.customThemeColor
@@ -233,6 +234,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleAssistIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.action == "com.jarvis.assistant.ACTION_OPEN_CHAT") {
+            selectTab(TAB_CHAT)
+            return
+        }
         val isAssistAction = intent.action == Intent.ACTION_ASSIST ||
                 intent.action == Intent.ACTION_VOICE_COMMAND ||
                 intent.action == "android.intent.action.VOICE_ASSIST"

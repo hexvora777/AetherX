@@ -155,7 +155,10 @@ object ZaraNotificationManager {
         }
 
         builder.apply {
-            setSmallIcon(R.drawable.ic_mic_jarvis)
+            setSmallIcon(com.jarvis.assistant.util.ZaraLogoProvider.MONOCHROME_ICON_RES_ID)
+            com.jarvis.assistant.util.ZaraLogoProvider.getNotificationLargeIcon(context)?.let {
+                setLargeIcon(it)
+            }
             setColor(if (isError) 0xFFEF4444.toInt() else 0xFF00E5FF.toInt())
             setContentTitle(titleText)
             setContentText(contentText)

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Sweeping ZARA Z Emblem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6.9,8.2 C7.1,5.9 8.4,5.1 10.9,5.1 L17.1,4.9 L10.6,12.3 L14.6,12.3 C16.0,12.3 16.9,12.0 17.5,11.4 C16.9,13.7 15.5,14.7 12.9,14.7 L6.8,15.1 L13.2,7.6 L9.4,7.6 C8.1,7.6 7.4,7.9 6.9,8.2 Z" />
+
+    <!-- Tilted Orbital Ring -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="0.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4.0,13.6 C3.1,11.4 10.8,6.4 19.8,7.4 C21.4,7.6 20.6,10.3 16.2,12.6 C11.3,15.0 4.8,15.4 4.0,13.6 Z" />
+
+    <!-- 4-Point Orbital Sparkle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.9,8.8 L17.25,9.75 L18.2,10.1 L17.25,10.45 L16.9,11.4 L16.55,10.45 L15.6,10.1 L16.55,9.75 Z" />
+
+    <!-- Symmetric 5-Bar Voice Waveform -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.0,18.8 A0.45,0.45 0 0,1 8.45,19.25 V19.75 A0.45,0.45 0 0,1 7.55,19.75 V19.25 A0.45,0.45 0 0,1 8.0,18.8 Z
+                          M10.0,18.1 A0.45,0.45 0 0,1 10.45,18.55 V20.45 A0.45,0.45 0 0,1 9.55,20.45 V18.55 A0.45,0.45 0 0,1 10.0,18.1 Z
+                          M12.0,17.4 A0.5,0.5 0 0,1 12.5,17.9 V21.1 A0.5,0.5 0 0,1 11.5,21.1 V17.9 A0.5,0.5 0 0,1 12.0,17.4 Z
+                          M14.0,18.1 A0.45,0.45 0 0,1 14.45,18.55 V20.45 A0.45,0.45 0 0,1 13.55,20.45 V18.55 A0.45,0.45 0 0,1 14.0,18.1 Z
+                          M16.0,18.8 A0.45,0.45 0 0,1 16.45,19.25 V19.75 A0.45,0.45 0 0,1 15.55,19.75 V19.25 A0.45,0.45 0 0,1 16.0,18.8 Z" />
+</vector>

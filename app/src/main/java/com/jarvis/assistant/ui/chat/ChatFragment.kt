@@ -47,6 +47,9 @@ class ChatFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivChatHeaderLogo)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivChatEmptyLogo)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivChatPersonaLogo)
 
         // Setup Chat List
         binding.rvChatMessages.layoutManager = LinearLayoutManager(requireContext()).apply {

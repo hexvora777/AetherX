@@ -3,6 +3,15 @@
     <!-- Base App Theme -->
     <style name="Theme.JarvisAssistant" parent="Theme.JarvisAssistant.Light" />
 
+    <!-- Static Launch Splash Theme (Zero animation; replaced in onCreate by ThemeManager) -->
+    <style name="Theme.Zara.Splash" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_zara_splash</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
     <!-- 1. LIGHT THEME - LIQUID PEARL GLASS EDITION -->
     <style name="Theme.JarvisAssistant.Light" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:statusBarColor">#EEF2F9</item>

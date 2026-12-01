@@ -39,6 +39,10 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivSettingsHeaderLogo)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivProfileLogo)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivAppIdentityLogo)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivSettingsFooterLogo)
 
         loadUserData()
         setupClickListeners()
@@ -215,8 +219,27 @@ class SettingsFragment : Fragment() {
         }
 
         binding.rowAppIdentity.setOnClickListener {
+            val density = resources.displayMetrics.density
+            val pad = (16 * density).toInt()
+            val logoSize = (64 * density).toInt()
+            val header = android.widget.LinearLayout(requireContext()).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                setPadding(pad, pad, pad, (8 * density).toInt())
+                addView(android.widget.ImageView(requireContext()).apply {
+                    layoutParams = android.widget.LinearLayout.LayoutParams(logoSize, logoSize)
+                    com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(this)
+                    contentDescription = "ZARA AI"
+                })
+                addView(android.widget.TextView(requireContext()).apply {
+                    text = "About ZARA AI & App Identity"
+                    textSize = 18f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setPadding(0, (10 * density).toInt(), 0, 0)
+                })
+            }
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Zara App Identity")
+                .setCustomTitle(header)
                 .setMessage(com.jarvis.assistant.security.AppIdentityVerifier.report(requireContext()))
                 .setPositiveButton("Close", null)
                 .show()

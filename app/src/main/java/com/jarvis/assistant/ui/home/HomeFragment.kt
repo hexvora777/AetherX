@@ -88,6 +88,8 @@ class HomeFragment : Fragment() {
         }
 
         setupOrbWebView()
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivHomeBrandLogo)
+        com.jarvis.assistant.util.ZaraLogoProvider.bindLogo(binding.ivStaticLoadingLogo)
 
         // Action Buttons
         binding.btnScreenShareQuick.setOnClickListener {
@@ -144,6 +146,7 @@ class HomeFragment : Fragment() {
                     super.onPageFinished(view, url)
                     if (!isAdded || _binding == null) return
                     isPageLoaded = true
+                    binding.ivStaticLoadingLogo.visibility = View.GONE
 
                     // Sync Theme
                     val currentTheme = pendingThemeKey ?: preferences.appTheme
@@ -166,6 +169,9 @@ class HomeFragment : Fragment() {
                 ): Boolean {
                     android.util.Log.w("HomeFragment", "orbWebView render process gone (didCrash=${detail?.didCrash()})")
                     isPageLoaded = false
+                    if (_binding != null) {
+                        binding.ivStaticLoadingLogo.visibility = View.VISIBLE
+                    }
                     return true
                 }
             }

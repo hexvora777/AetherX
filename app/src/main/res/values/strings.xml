@@ -55,4 +55,9 @@
     <string name="category_contacts">Contacts</string>
     <string name="category_routines">Routines</string>
     <string name="category_notes">Notes</string>
+
+    <string name="shortcut_voice_short">Ask Zara</string>
+    <string name="shortcut_voice_long">Start voice session with Zara AI</string>
+    <string name="shortcut_chat_short">Chat</string>
+    <string name="shortcut_chat_long">Open Zara AI text chat</string>
 </resources>
