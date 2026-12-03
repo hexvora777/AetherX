@@ -58,7 +58,7 @@
         <ImageView
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:src="@drawable/ic_zara_logo"
+            android:src="@drawable/zara_emblem_transparent"
             android:scaleType="fitCenter"
             android:contentDescription="Zara AI" />
     </LinearLayout>
@@ -145,7 +145,7 @@
                     <ImageView
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:src="@drawable/ic_zara_logo"
+                        android:src="@drawable/zara_emblem_transparent"
                         android:scaleType="fitCenter"
                         android:contentDescription="Zara" />
                 </FrameLayout>

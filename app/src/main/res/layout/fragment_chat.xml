@@ -43,11 +43,11 @@
 
             <ImageView
                 android:id="@+id/ivChatHeaderLogo"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:layout_marginEnd="6dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ic_zara_logo"
+                android:src="@drawable/zara_emblem_transparent"
                 android:contentDescription="Zara AI Logo" />
 
             <TextView
@@ -113,10 +113,10 @@
 
         <ImageView
             android:id="@+id/ivChatEmptyLogo"
-            android:layout_width="76dp"
-            android:layout_height="76dp"
+            android:layout_width="84dp"
+            android:layout_height="84dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_zara_logo"
+            android:src="@drawable/zara_emblem_transparent"
             android:contentDescription="Zara AI" />
 
         <TextView
@@ -214,7 +214,7 @@
                     android:id="@+id/ivChatPersonaLogo"
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_zara_logo"
+                    android:src="@drawable/zara_emblem_transparent"
                     android:scaleType="fitCenter"
                     android:layout_marginEnd="6dp"
                     android:contentDescription="Zara" />

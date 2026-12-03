@@ -36,8 +36,8 @@ jobs:
 
           expected = {
               'app/src/main/res/drawable-nodpi/zara_master_logo.png': (1254, 1254),
-              'app/src/main/res/drawable-nodpi/ic_zara_app_icon.png': (1024, 1024),
-              'app/src/main/res/drawable-nodpi/ic_zara_logo.png': (512, 512),
+              'app/src/main/res/drawable-nodpi/zara_launcher_icon.png': (1024, 1024),
+              'app/src/main/res/drawable-nodpi/zara_emblem_transparent.png': (512, 512),
               'app/src/main/res/drawable-nodpi/ic_zara_splash.png': (512, 512),
               'app/src/main/res/mipmap-mdpi/ic_launcher.png': (48, 48),
               'app/src/main/res/mipmap-hdpi/ic_launcher.png': (72, 72),
@@ -89,7 +89,7 @@ jobs:
           "$AAPT2" dump badging artifacts/Zara-release.apk | grep -E "package:|application:|launchable-activity:|application-icon"
           "$AAPT2" dump xmltree artifacts/Zara-release.apk --file AndroidManifest.xml | grep -E "android.app.shortcuts|theme|icon|roundIcon" | head -n 20
           RES_DUMP=$("$AAPT2" dump resources artifacts/Zara-release.apk)
-          for res in ic_zara_logo ic_zara_app_icon ic_zara_splash ic_zara_monochrome bg_zara_splash zara_master_logo ic_launcher_foreground shortcuts Theme.Zara.Splash; do
+          for res in zara_emblem_transparent zara_launcher_icon ic_zara_splash ic_zara_monochrome bg_zara_splash zara_master_logo ic_launcher_foreground shortcuts Theme.Zara.Splash; do
             echo "$RES_DUMP" | grep -q "$res" || { echo "Missing compiled resource: $res"; exit 1; }
           done
           echo "Verified all compiled branding resources inside Zara-release.apk!"
@@ -110,10 +110,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.9.5
-          name: "Zara AI Assistant v5.9.5 — Official ZARA AI Logo Integration"
+          tag_name: v5.9.6
+          name: "Zara AI Assistant v5.9.6 — Global Transparent Emblem Correction"
           body: |
-            ### Zara AI Assistant v5.9.5 (Release Build 595)
+            ### Zara AI Assistant v5.9.6 (Release Build 596)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English

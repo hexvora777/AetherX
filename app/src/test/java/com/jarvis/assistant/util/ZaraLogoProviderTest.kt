@@ -13,8 +13,8 @@ class ZaraLogoProviderTest {
     fun testCentralizedLogoResourcesAreDistinctAndValid() {
         val ids = listOf(
             ZaraLogoProvider.MASTER_LOGO_RES_ID,
-            ZaraLogoProvider.LOGO_RES_ID,
-            ZaraLogoProvider.APP_ICON_RES_ID,
+            ZaraLogoProvider.LAUNCHER_ICON_RES_ID,
+            ZaraLogoProvider.EMBLEM_LOGO_RES_ID,
             ZaraLogoProvider.SPLASH_ICON_RES_ID,
             ZaraLogoProvider.MONOCHROME_ICON_RES_ID
         )
@@ -31,8 +31,8 @@ class ZaraLogoProviderTest {
 
         val requiredFiles = listOf(
             "res/drawable-nodpi/zara_master_logo.png",
-            "res/drawable-nodpi/ic_zara_app_icon.png",
-            "res/drawable-nodpi/ic_zara_logo.png",
+            "res/drawable-nodpi/zara_launcher_icon.png",
+            "res/drawable-nodpi/zara_emblem_transparent.png",
             "res/drawable-nodpi/ic_zara_splash.png",
             "res/drawable/ic_zara_monochrome.xml",
             "res/drawable/bg_zara_splash.xml",
@@ -52,9 +52,10 @@ class ZaraLogoProviderTest {
 
         val staleRefs = File(srcMain, "res").walkTopDown()
             .filter { it.isFile && it.extension == "xml" }
-            .filter { it.readText().contains("ic_jarvis_logo") }
+            .filter { it.readText().contains("ic_jarvis_logo") || it.readText().contains("ic_zara_logo") }
             .toList()
-        assertTrue("Found legacy ic_jarvis_logo XML references: $staleRefs", staleRefs.isEmpty())
+        assertTrue("Found stale square/legacy logo XML references: $staleRefs", staleRefs.isEmpty())
         assertFalse("Legacy ic_jarvis_logo.png must be removed", File(srcMain, "res/drawable/ic_jarvis_logo.png").exists())
+        assertFalse("Old square ic_zara_logo.png must be removed", File(srcMain, "res/drawable-nodpi/ic_zara_logo.png").exists())
     }
 }

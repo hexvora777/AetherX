@@ -76,7 +76,7 @@
                     android:layout_width="64dp"
                     android:layout_height="64dp"
                     android:layout_marginBottom="12dp"
-                    android:src="@drawable/ic_zara_logo"
+                    android:src="@drawable/zara_emblem_transparent"
                     android:scaleType="fitCenter"
                     android:contentDescription="Zara Companion" />
 

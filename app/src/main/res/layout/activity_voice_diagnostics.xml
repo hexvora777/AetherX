@@ -54,10 +54,10 @@
         </LinearLayout>
 
         <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:layout_marginEnd="6dp"
-            android:src="@drawable/ic_zara_logo"
+            android:src="@drawable/zara_emblem_transparent"
             android:scaleType="fitCenter"
             android:contentDescription="Zara AI" />
 

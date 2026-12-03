@@ -74,11 +74,11 @@
 
             <ImageView
                 android:id="@+id/ivHomeBrandLogo"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="8dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="7dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ic_zara_logo"
+                android:src="@drawable/zara_emblem_transparent"
                 android:contentDescription="ZARA AI Logo" />
 
             <TextView
@@ -149,11 +149,11 @@
         <!-- Static official ZARA AI loading branding shown until 3D orb finishes initializing -->
         <ImageView
             android:id="@+id/ivStaticLoadingLogo"
-            android:layout_width="136dp"
-            android:layout_height="136dp"
+            android:layout_width="148dp"
+            android:layout_height="148dp"
             android:layout_gravity="center"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_zara_logo"
+            android:src="@drawable/zara_emblem_transparent"
             android:visibility="visible"
             android:contentDescription="Loading ZARA AI" />
     </FrameLayout>

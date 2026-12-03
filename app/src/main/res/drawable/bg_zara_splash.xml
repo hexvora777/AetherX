@@ -4,8 +4,8 @@
         <color android:color="#000000" />
     </item>
     <item
-        android:width="220dp"
-        android:height="220dp"
+        android:width="200dp"
+        android:height="200dp"
         android:gravity="center"
-        android:drawable="@drawable/ic_zara_logo" />
+        android:drawable="@drawable/zara_emblem_transparent" />
 </layer-list>
