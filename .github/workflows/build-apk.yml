@@ -117,10 +117,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.9.7
-          name: "Zara AI Assistant v5.9.7 — Purple Launcher Icon, Notification & Origin Island Control Icons"
+          tag_name: v5.9.8
+          name: "Zara AI Assistant v5.9.8 — One-Click Voice Diagnostics Error Copy"
           body: |
-            ### Zara AI Assistant v5.9.7 (Release Build 597)
+            ### Zara AI Assistant v5.9.8 (Release Build 598)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English

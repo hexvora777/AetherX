@@ -245,6 +245,7 @@
 
             <!-- Last Error Card -->
             <LinearLayout
+                android:id="@+id/layoutLastErrorCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
@@ -252,15 +253,58 @@
                 android:padding="16dp"
                 android:layout_marginBottom="14dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="LAST REPORTED ERROR"
-                    android:textColor="@color/neon_purple"
-                    android:textSize="11sp"
-                    android:letterSpacing="0.08"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="6dp" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="8dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="LAST REPORTED ERROR"
+                        android:textColor="@color/neon_purple"
+                        android:textSize="11sp"
+                        android:letterSpacing="0.08"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/btnCopyError"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:background="@drawable/bg_jarvis_status_badge"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="5dp"
+                        android:paddingBottom="5dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:visibility="gone"
+                        android:contentDescription="Copy detected diagnostic error report">
+
+                        <ImageView
+                            android:layout_width="14dp"
+                            android:layout_height="14dp"
+                            android:src="@drawable/ic_copy"
+                            app:tint="@color/neon_cyan"
+                            android:layout_marginEnd="5dp"
+                            android:contentDescription="Copy" />
+
+                        <TextView
+                            android:id="@+id/tvCopyErrorLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="COPY ERROR"
+                            android:textColor="@color/neon_cyan"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.05" />
+                    </LinearLayout>
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tvLastError"
@@ -268,7 +312,8 @@
                     android:layout_height="wrap_content"
                     android:text="No active errors reported. System healthy."
                     android:textColor="@color/text_primary"
-                    android:textSize="13sp" />
+                    android:textSize="13sp"
+                    android:textIsSelectable="true" />
             </LinearLayout>
 
             <!-- Telemetry Logs Header -->
@@ -288,6 +333,39 @@
                     android:textSize="11sp"
                     android:letterSpacing="0.08"
                     android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/btnCopyLogs"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:visibility="gone"
+                    android:contentDescription="Copy telemetry logs">
+
+                    <ImageView
+                        android:layout_width="13dp"
+                        android:layout_height="13dp"
+                        android:src="@drawable/ic_copy"
+                        app:tint="@color/neon_cyan"
+                        android:layout_marginEnd="4dp"
+                        android:contentDescription="Copy logs" />
+
+                    <TextView
+                        android:id="@+id/tvCopyLogsLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="COPY LOGS"
+                        android:textColor="@color/neon_cyan"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/btnClearLogs"
@@ -310,6 +388,7 @@
                 android:textColor="@color/text_muted"
                 android:textSize="11sp"
                 android:fontFamily="monospace"
+                android:textIsSelectable="true"
                 android:text="Waiting for voice pipeline events..." />
 
         </LinearLayout>

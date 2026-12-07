@@ -1,6 +1,8 @@
 package com.jarvis.assistant.ui.diagnostics
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,10 +11,18 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.jarvis.assistant.BuildConfig
+import com.jarvis.assistant.JarvisApp
+import com.jarvis.assistant.R
 import com.jarvis.assistant.audio.WakeWordManager
+import com.jarvis.assistant.audio.diagnostics.VoiceDiagnosticsReportBuilder
 import com.jarvis.assistant.audio.diagnostics.VoicePipelineDiagnostics
 import com.jarvis.assistant.background.JarvisConversationService
 import com.jarvis.assistant.databinding.ActivityVoiceDiagnosticsBinding
@@ -27,12 +37,15 @@ import kotlinx.coroutines.launch
  * - Gemini Live WebSocket connection & protocol state
  * - Network connectivity
  * - End-to-end response latency
- * - Human-readable error messages
+ * - Human-readable error messages with one-click diagnostic error copy
  * - Live structured request telemetry logs
  */
 class VoiceDiagnosticsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityVoiceDiagnosticsBinding
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var resetCopyErrorRunnable: Runnable? = null
+    private var resetCopyLogsRunnable: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         com.jarvis.assistant.util.ThemeManager.applyTheme(this)
@@ -45,12 +58,27 @@ class VoiceDiagnosticsActivity : AppCompatActivity() {
         observeDiagnostics()
     }
 
+    override fun onDestroy() {
+        resetCopyErrorRunnable?.let { uiHandler.removeCallbacks(it) }
+        resetCopyLogsRunnable?.let { uiHandler.removeCallbacks(it) }
+        super.onDestroy()
+    }
+
     private fun setupUI() {
         binding.btnBack.setOnClickListener { finish() }
 
+        binding.btnCopyError.setOnClickListener {
+            copyDetectedErrorReport()
+        }
+
+        binding.btnCopyLogs.setOnClickListener {
+            copyTelemetryLogsReport()
+        }
+
         binding.btnClearLogs.setOnClickListener {
             VoicePipelineDiagnostics.clearLogs()
-            com.jarvis.assistant.JarvisApp.instance.preferences.clearCrashTrace()
+            JarvisApp.instance.preferences.clearCrashTrace()
+            updateErrorCardState()
         }
 
         binding.btnTestRetry.setOnClickListener {
@@ -67,6 +95,7 @@ class VoiceDiagnosticsActivity : AppCompatActivity() {
 
         checkSystemPermissions()
         checkNetworkStatus()
+        updateErrorCardState()
     }
 
     private fun checkSystemPermissions() {
@@ -90,10 +119,10 @@ class VoiceDiagnosticsActivity : AppCompatActivity() {
         val caps = cm?.getNetworkCapabilities(network)
 
         val isConnected = caps != null && (
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-        )
+            )
 
         if (isConnected) {
             val typeStr = when {
@@ -139,13 +168,15 @@ class VoiceDiagnosticsActivity : AppCompatActivity() {
                     status.contains("LIVE", ignoreCase = true) -> {
                         binding.tvGeminiStatus.setTextColor(Color.rgb(0, 230, 118))
                     }
-                    status.contains("ERROR", ignoreCase = true) -> {
+                    status.contains("ERROR", ignoreCase = true) ||
+                        status.contains("FAIL", ignoreCase = true) -> {
                         binding.tvGeminiStatus.setTextColor(Color.rgb(255, 64, 129))
                     }
                     else -> {
                         binding.tvGeminiStatus.setTextColor(Color.rgb(0, 229, 255))
                     }
                 }
+                updateErrorCardState()
             }
         }
 
@@ -158,20 +189,15 @@ class VoiceDiagnosticsActivity : AppCompatActivity() {
 
         // Observe Last Error
         lifecycleScope.launch {
-            VoicePipelineDiagnostics.lastError.collectLatest { err ->
-                binding.tvLastError.text = err
-                if (err != "None" && err.isNotBlank()) {
-                    binding.tvLastError.setTextColor(Color.rgb(255, 64, 129))
-                } else {
-                    binding.tvLastError.setTextColor(Color.rgb(180, 200, 230))
-                }
+            VoicePipelineDiagnostics.lastError.collectLatest {
+                updateErrorCardState()
             }
         }
 
         // Observe Structured Logs
         lifecycleScope.launch {
             VoicePipelineDiagnostics.diagnosticLogs.collectLatest { logs ->
-                val crashTrace = com.jarvis.assistant.JarvisApp.instance.preferences.lastCrashTrace
+                val crashTrace = JarvisApp.instance.preferences.lastCrashTrace
                 val crashSection = if (crashTrace.isNotBlank()) {
                     "=== LAST CRASH TRACE ===\n$crashTrace\n\n=== PIPELINE LOGS ===\n"
                 } else {
@@ -190,7 +216,95 @@ class VoiceDiagnosticsActivity : AppCompatActivity() {
                     }
                     binding.tvLogs.text = sb.toString().trimEnd()
                 }
+                binding.btnCopyLogs.visibility =
+                    if (crashTrace.isNotBlank() || logs.isNotEmpty()) View.VISIBLE else View.GONE
+                updateErrorCardState()
             }
         }
+    }
+
+    private fun updateErrorCardState() {
+        val lastError = VoicePipelineDiagnostics.lastError.value
+        val crashTrace = JarvisApp.instance.preferences.lastCrashTrace
+        val connectionStatus = JarvisConversationService.connectionStatus.value
+        val logs = VoicePipelineDiagnostics.diagnosticLogs.value
+
+        val hasError = VoiceDiagnosticsReportBuilder.hasDetectedError(
+            lastError = lastError,
+            lastCrashTrace = crashTrace,
+            connectionStatus = connectionStatus,
+            logs = logs
+        )
+        val displayText = VoiceDiagnosticsReportBuilder.resolveDisplayErrorText(
+            lastError = lastError,
+            lastCrashTrace = crashTrace,
+            connectionStatus = connectionStatus,
+            logs = logs
+        )
+
+        binding.tvLastError.text = displayText
+        if (hasError) {
+            binding.tvLastError.setTextColor(Color.rgb(255, 64, 129))
+            binding.layoutLastErrorCard.setBackgroundResource(R.drawable.bg_jarvis_error_card)
+            binding.btnCopyError.visibility = View.VISIBLE
+        } else {
+            binding.tvLastError.setTextColor(Color.rgb(180, 200, 230))
+            binding.layoutLastErrorCard.setBackgroundResource(R.drawable.bg_jarvis_card)
+            binding.btnCopyError.visibility = View.GONE
+        }
+    }
+
+    private fun copyDetectedErrorReport() {
+        val snapshot = VoiceDiagnosticsReportBuilder.PipelineSnapshot(
+            appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            deviceInfo = "${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT})",
+            micPermission = binding.tvMicPermission.text?.toString().orEmpty(),
+            micHardware = binding.tvMicStatus.text?.toString().orEmpty(),
+            wakeWordStatus = binding.tvWakeWordStatus.text?.toString().orEmpty(),
+            geminiStatus = binding.tvGeminiStatus.text?.toString().orEmpty(),
+            networkStatus = binding.tvNetworkStatus.text?.toString().orEmpty(),
+            latency = binding.tvLatency.text?.toString().orEmpty()
+        )
+        val report = VoiceDiagnosticsReportBuilder.buildErrorReport(
+            snapshot = snapshot,
+            lastError = VoicePipelineDiagnostics.lastError.value,
+            lastErrorCode = VoicePipelineDiagnostics.lastErrorCode.value,
+            lastCrashTrace = JarvisApp.instance.preferences.lastCrashTrace,
+            logs = VoicePipelineDiagnostics.diagnosticLogs.value
+        )
+
+        copyTextToClipboard("Zara Voice Error Report", report, "Diagnostic error report copied")
+        binding.tvCopyErrorLabel.text = "COPIED"
+        resetCopyErrorRunnable?.let { uiHandler.removeCallbacks(it) }
+        val resetTask = Runnable {
+            if (!isFinishing && !isDestroyed) {
+                binding.tvCopyErrorLabel.text = "COPY ERROR"
+            }
+        }
+        resetCopyErrorRunnable = resetTask
+        uiHandler.postDelayed(resetTask, 1800L)
+    }
+
+    private fun copyTelemetryLogsReport() {
+        val report = VoiceDiagnosticsReportBuilder.buildLogsReport(
+            lastCrashTrace = JarvisApp.instance.preferences.lastCrashTrace,
+            logs = VoicePipelineDiagnostics.diagnosticLogs.value
+        )
+        copyTextToClipboard("Zara Voice Telemetry Logs", report, "Telemetry logs copied")
+        binding.tvCopyLogsLabel.text = "COPIED"
+        resetCopyLogsRunnable?.let { uiHandler.removeCallbacks(it) }
+        val resetTask = Runnable {
+            if (!isFinishing && !isDestroyed) {
+                binding.tvCopyLogsLabel.text = "COPY LOGS"
+            }
+        }
+        resetCopyLogsRunnable = resetTask
+        uiHandler.postDelayed(resetTask, 1800L)
+    }
+
+    private fun copyTextToClipboard(label: String, text: String, toastMessage: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(this, toastMessage, Toast.LENGTH_SHORT).show()
     }
 }
