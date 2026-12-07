@@ -5,7 +5,10 @@ import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import android.os.Build
 import android.util.Log
 import android.widget.ImageView
@@ -46,6 +49,14 @@ object ZaraLogoProvider {
     val MONOCHROME_ICON_RES_ID: Int
         get() = R.drawable.ic_zara_monochrome
 
+    @get:DrawableRes
+    val NOTIFICATION_SMALL_ICON_RES_ID: Int
+        get() = R.drawable.ic_zara_notification
+
+    @get:DrawableRes
+    val ISLAND_CONTROL_ICON_RES_ID: Int
+        get() = R.drawable.ic_origin_island_control
+
     @Volatile
     private var cachedLargeIcon: Bitmap? = null
 
@@ -60,7 +71,8 @@ object ZaraLogoProvider {
     }
 
     /**
-     * Returns a cached 256px transparent ZARA AI emblem Bitmap suitable for Notification.Builder.setLargeIcon().
+     * Returns a cached 256px circular obsidian+purple badge containing the ZARA AI emblem
+     * so Notification.Builder.setLargeIcon() and Vivo Origin Island stay crisp in light & dark mode.
      */
     fun getNotificationLargeIcon(context: Context): Bitmap? {
         cachedLargeIcon?.takeIf { !it.isRecycled }?.let { return it }
@@ -69,10 +81,39 @@ object ZaraLogoProvider {
                 val opts = BitmapFactory.Options().apply {
                     inSampleSize = 2 // 512x512 -> 256x256
                 }
-                BitmapFactory.decodeResource(context.applicationContext.resources, EMBLEM_LOGO_RES_ID, opts)
-                    ?.also { cachedLargeIcon = it }
+                val emblem = BitmapFactory.decodeResource(
+                    context.applicationContext.resources,
+                    EMBLEM_LOGO_RES_ID,
+                    opts
+                ) ?: return@synchronized null
+
+                val size = 256
+                val badge = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(badge)
+                val center = size / 2f
+                val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(9, 5, 20)
+                    style = Paint.Style.FILL
+                }
+                canvas.drawCircle(center, center, center - 2f, bgPaint)
+
+                val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(185, 139, 92, 246)
+                    style = Paint.Style.STROKE
+                    strokeWidth = 4f
+                }
+                canvas.drawCircle(center, center, center - 4f, rimPaint)
+
+                val pad = (size * 0.09f).toInt()
+                val dst = Rect(pad, pad, size - pad, size - pad)
+                val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                canvas.drawBitmap(emblem, null, dst, bmpPaint)
+                if (emblem !== badge && !emblem.isRecycled) {
+                    emblem.recycle()
+                }
+                badge.also { cachedLargeIcon = it }
             } catch (t: Throwable) {
-                Log.w(TAG, "Unable to decode notification large icon", t)
+                Log.w(TAG, "Unable to compose notification large icon", t)
                 null
             }
         }

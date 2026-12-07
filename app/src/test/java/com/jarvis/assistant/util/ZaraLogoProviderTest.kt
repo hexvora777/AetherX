@@ -16,7 +16,9 @@ class ZaraLogoProviderTest {
             ZaraLogoProvider.LAUNCHER_ICON_RES_ID,
             ZaraLogoProvider.EMBLEM_LOGO_RES_ID,
             ZaraLogoProvider.SPLASH_ICON_RES_ID,
-            ZaraLogoProvider.MONOCHROME_ICON_RES_ID
+            ZaraLogoProvider.MONOCHROME_ICON_RES_ID,
+            ZaraLogoProvider.NOTIFICATION_SMALL_ICON_RES_ID,
+            ZaraLogoProvider.ISLAND_CONTROL_ICON_RES_ID
         )
         ids.forEach { id ->
             assertNotEquals("Resource ID must be non-zero", 0, id)
@@ -35,6 +37,13 @@ class ZaraLogoProviderTest {
             "res/drawable-nodpi/zara_emblem_transparent.png",
             "res/drawable-nodpi/ic_zara_splash.png",
             "res/drawable/ic_zara_monochrome.xml",
+            "res/drawable/ic_zara_notification.xml",
+            "res/drawable/ic_origin_island_control.xml",
+            "res/drawable/ic_island_stop.xml",
+            "res/drawable/ic_island_play.xml",
+            "res/drawable/ic_island_pause.xml",
+            "res/drawable/ic_island_next.xml",
+            "res/drawable/ic_island_prev.xml",
             "res/drawable/bg_zara_splash.xml",
             "res/values-v31/themes.xml"
         )

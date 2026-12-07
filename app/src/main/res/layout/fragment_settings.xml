@@ -1048,7 +1048,7 @@
                             android:layout_width="22dp"
                             android:layout_height="22dp"
                             android:layout_gravity="center"
-                            android:src="@drawable/ic_sparkle"
+                            android:src="@drawable/ic_origin_island_control"
                             app:tint="?attr/themeAccent"
                             android:contentDescription="Origin Island" />
                     </FrameLayout>

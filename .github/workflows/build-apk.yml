@@ -62,6 +62,13 @@ jobs:
                   assert im.size == size, f'Expected {size} for {path}, got {im.size}'
           for xml_path in [
               'app/src/main/res/drawable/ic_zara_monochrome.xml',
+              'app/src/main/res/drawable/ic_zara_notification.xml',
+              'app/src/main/res/drawable/ic_origin_island_control.xml',
+              'app/src/main/res/drawable/ic_island_stop.xml',
+              'app/src/main/res/drawable/ic_island_play.xml',
+              'app/src/main/res/drawable/ic_island_pause.xml',
+              'app/src/main/res/drawable/ic_island_next.xml',
+              'app/src/main/res/drawable/ic_island_prev.xml',
               'app/src/main/res/drawable/bg_zara_splash.xml',
               'app/src/main/res/values-v31/themes.xml',
               'app/src/release/res/xml/shortcuts.xml',
@@ -89,7 +96,7 @@ jobs:
           "$AAPT2" dump badging artifacts/Zara-release.apk | grep -E "package:|application:|launchable-activity:|application-icon"
           "$AAPT2" dump xmltree artifacts/Zara-release.apk --file AndroidManifest.xml | grep -E "android.app.shortcuts|theme|icon|roundIcon" | head -n 20
           RES_DUMP=$("$AAPT2" dump resources artifacts/Zara-release.apk)
-          for res in zara_emblem_transparent zara_launcher_icon ic_zara_splash ic_zara_monochrome bg_zara_splash zara_master_logo ic_launcher_foreground shortcuts Theme.Zara.Splash; do
+          for res in zara_emblem_transparent zara_launcher_icon ic_zara_splash ic_zara_monochrome ic_zara_notification ic_origin_island_control ic_island_stop bg_zara_splash zara_master_logo ic_launcher_foreground shortcuts Theme.Zara.Splash; do
             echo "$RES_DUMP" | grep -q "$res" || { echo "Missing compiled resource: $res"; exit 1; }
           done
           echo "Verified all compiled branding resources inside Zara-release.apk!"
@@ -110,10 +117,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.9.6
-          name: "Zara AI Assistant v5.9.6 — Global Transparent Emblem Correction"
+          tag_name: v5.9.7
+          name: "Zara AI Assistant v5.9.7 — Purple Launcher Icon, Notification & Origin Island Control Icons"
           body: |
-            ### Zara AI Assistant v5.9.6 (Release Build 596)
+            ### Zara AI Assistant v5.9.7 (Release Build 597)
             Platform: Android 16 (OriginOS 6 / Vivo T5 Pro - Model V2568)
             Founder & Lead Architect: Mohanraj (@Hexvora777)
             Language: Tamil (India) – ta-IN / English

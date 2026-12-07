@@ -53,8 +53,9 @@ class ZaraReminderReceiver : BroadcastReceiver() {
         val soundUri = RingtoneManager.getDefaultUri(if (isAlarm) RingtoneManager.TYPE_ALARM else RingtoneManager.TYPE_NOTIFICATION)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(com.jarvis.assistant.util.ZaraLogoProvider.MONOCHROME_ICON_RES_ID)
+            .setSmallIcon(com.jarvis.assistant.util.ZaraLogoProvider.NOTIFICATION_SMALL_ICON_RES_ID)
             .setLargeIcon(com.jarvis.assistant.util.ZaraLogoProvider.getNotificationLargeIcon(context))
+            .setColor(0xFF8B5CF6.toInt())
             .setContentTitle(if (isAlarm) "✦ ZARA ALARM" else "✦ ZARA REMINDER")
             .setContentText(title)
             .setPriority(NotificationCompat.PRIORITY_MAX)

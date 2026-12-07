@@ -98,8 +98,9 @@ object ActivityLauncherHelper {
                 )
 
                 val notif = NotificationCompat.Builder(context, LAUNCHER_CHANNEL_ID)
-                    .setSmallIcon(ZaraLogoProvider.MONOCHROME_ICON_RES_ID)
+                    .setSmallIcon(ZaraLogoProvider.NOTIFICATION_SMALL_ICON_RES_ID)
                     .setLargeIcon(ZaraLogoProvider.getNotificationLargeIcon(context))
+                    .setColor(0xFF8B5CF6.toInt())
                     .setContentTitle("Opening App")
                     .setContentText("Zara executing action...")
                     .setPriority(NotificationCompat.PRIORITY_MAX)

@@ -226,16 +226,16 @@ class ZaraIslandOverlayView @JvmOverloads constructor(
     }
 
     private val btnPause = ImageView(context).apply {
-        setImageResource(android.R.drawable.ic_media_pause)
-        setColorFilter(Color.rgb(0, 229, 255))
+        setImageResource(R.drawable.ic_island_pause)
+        setColorFilter(Color.rgb(167, 139, 250))
         layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
             marginEnd = dp(6)
         }
     }
 
     private val btnStop = ImageView(context).apply {
-        setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
-        setColorFilter(Color.rgb(255, 64, 129))
+        setImageResource(R.drawable.ic_island_stop)
+        setColorFilter(Color.rgb(244, 114, 182))
         layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
     }
 
@@ -247,7 +247,7 @@ class ZaraIslandOverlayView @JvmOverloads constructor(
     }
 
     private val btnMusicPlayPause = ImageView(context).apply {
-        setImageResource(android.R.drawable.ic_media_pause)
+        setImageResource(R.drawable.ic_island_pause)
         setColorFilter(Color.WHITE)
         layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply {
             marginEnd = dp(6)
@@ -255,7 +255,7 @@ class ZaraIslandOverlayView @JvmOverloads constructor(
     }
 
     private val btnMusicNext = ImageView(context).apply {
-        setImageResource(android.R.drawable.ic_media_next)
+        setImageResource(R.drawable.ic_island_next)
         setColorFilter(Color.WHITE)
         layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
     }
@@ -637,7 +637,7 @@ class ZaraIslandOverlayView @JvmOverloads constructor(
         tvTitle.text = music.title
         tvSubtitle.text = music.artist
         btnMusicPlayPause.setImageResource(
-            if (music.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+            if (music.isPlaying) R.drawable.ic_island_pause else R.drawable.ic_island_play
         )
         setMode(IslandMode.MUSIC)
     }

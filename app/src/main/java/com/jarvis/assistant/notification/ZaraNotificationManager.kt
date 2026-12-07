@@ -155,11 +155,11 @@ object ZaraNotificationManager {
         }
 
         builder.apply {
-            setSmallIcon(com.jarvis.assistant.util.ZaraLogoProvider.MONOCHROME_ICON_RES_ID)
+            setSmallIcon(com.jarvis.assistant.util.ZaraLogoProvider.NOTIFICATION_SMALL_ICON_RES_ID)
             com.jarvis.assistant.util.ZaraLogoProvider.getNotificationLargeIcon(context)?.let {
                 setLargeIcon(it)
             }
-            setColor(if (isError) 0xFFEF4444.toInt() else 0xFF00E5FF.toInt())
+            setColor(if (isError) 0xFFEF4444.toInt() else 0xFF8B5CF6.toInt())
             setContentTitle(titleText)
             setContentText(contentText)
             if (batteryStr.isNotBlank()) {
@@ -193,21 +193,24 @@ object ZaraNotificationManager {
 
             builder.addAction(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_media_previous,
+                    android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_island_prev),
                     "Previous",
                     prevIntent
                 ).build()
             )
             builder.addAction(
                 Notification.Action.Builder(
-                    if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                    android.graphics.drawable.Icon.createWithResource(
+                        context,
+                        if (isPlaying) R.drawable.ic_island_pause else R.drawable.ic_island_play
+                    ),
                     if (isPlaying) "Pause" else "Play",
                     playPauseIntent
                 ).build()
             )
             builder.addAction(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_media_next,
+                    android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_island_next),
                     "Next",
                     nextIntent
                 ).build()
@@ -230,7 +233,7 @@ object ZaraNotificationManager {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val stopAction = Notification.Action.Builder(
-                android.R.drawable.ic_menu_close_clear_cancel,
+                android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_island_stop),
                 "Stop",
                 stopPendingIntent
             ).build()
